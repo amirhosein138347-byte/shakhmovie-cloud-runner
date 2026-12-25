@@ -230,7 +230,26 @@ jobs:
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
-          new = "\n".join([
+          new = "\\n".join([
+              "    import inspect as _sf_inspect",
+              "    _sf_original_commit_state = cloud_runner._commit_state",
+              "    print('SAFE_COMMIT_STATE_SOURCE_BEGIN', flush=True)",
+              "    print(_sf_inspect.getsource(_sf_original_commit_state), flush=True)",
+              "    print('SAFE_COMMIT_STATE_SOURCE_END', flush=True)",
+              "    def _sf_diagnose_commit_state(*args, **kwargs):",
+              "        try:",
+              "            return _sf_original_commit_state(*args, **kwargs)",
+              "        except Exception as exc:",
+              "            import re as _sf_re",
+              "            _sf_message = str(exc)[:500]",
+              "            _sf_message = _sf_re.sub(r'https?://[^ ]+', '[URL]', _sf_message)",
+              "            _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
+              "            _sf_message = _sf_re.sub(r'/(home|tmp|github)/[^ ]+', '[PATH]', _sf_message)",
+              "            _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=-]', '?', _sf_message)",
+              "            print('safe_commit_state_exception_type=' + type(exc).__name__, flush=True)",
+              "            print('safe_commit_state_exception_message=' + _sf_message, flush=True)",
+              "            raise",
+              "    cloud_runner._commit_state = _sf_diagnose_commit_state",
               "    try:",
               "        cycle_result = cloud_runner.main()",
               "    except Exception as exc:",
