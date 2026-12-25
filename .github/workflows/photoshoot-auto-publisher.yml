@@ -79,9 +79,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/current-channel-policy"
           cp "$SOURCE_DIR/.github/scripts/patch_publisher_channel_ready.py" "$RUNNER_TEMP/current-channel-policy/"
           cp "$SOURCE_DIR/.github/scripts/test_publisher_channel_ready.py" "$RUNNER_TEMP/current-channel-policy/"
+          cp "$SOURCE_DIR/.github/scripts/parse_photoshoot_log.py" "$RUNNER_TEMP/current-channel-policy/"
+          cp "$SOURCE_DIR/.github/scripts/test_parse_photoshoot_log.py" "$RUNNER_TEMP/current-channel-policy/"
           unzip -oq "$zip_path" -d "$SOURCE_DIR"
           cp "$RUNNER_TEMP/current-channel-policy/patch_publisher_channel_ready.py" "$SOURCE_DIR/.github/scripts/"
           cp "$RUNNER_TEMP/current-channel-policy/test_publisher_channel_ready.py" "$SOURCE_DIR/.github/scripts/"
+          cp "$RUNNER_TEMP/current-channel-policy/parse_photoshoot_log.py" "$SOURCE_DIR/.github/scripts/"
+          cp "$RUNNER_TEMP/current-channel-policy/test_parse_photoshoot_log.py" "$SOURCE_DIR/.github/scripts/"
           # Run from the extracted Runtime root so the patcher finds publisher.py.
           (cd "$SOURCE_DIR" && python .github/scripts/patch_publisher_channel_ready.py)
           test "$(tr -d '\r\n' < "$SOURCE_DIR/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")" = '1.2.17'
