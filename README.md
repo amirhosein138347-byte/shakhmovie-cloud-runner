@@ -37,7 +37,7 @@ Do not give the PAT access to other repositories or any permissions beyond Conte
 3. Run **ShakhMovies immediate photoshoot publisher** manually with `dry_run=true` as a separate validation.
 4. Review the run summaries before relying on scheduled delivery.
 
-Scheduled runs are configured as production runs and will publish only after all required secrets are present and the private source checkout succeeds.
+**Automatic schedules are currently paused** because the destination repository has no credentials yet. After all four secrets are added and the read-only preflight passes, the scheduled triggers can be enabled. Until then, these workflows stay manual-only and no automatic Telegram publishing will run.
 
 ## Fifteen-day rotation
 
