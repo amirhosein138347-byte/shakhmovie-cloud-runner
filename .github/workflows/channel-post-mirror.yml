@@ -1,5 +1,5 @@
 name: ShakhMovies channel to admin-group mirror
-# Preflight revision 2: distinguish source-channel and target-group membership errors.
+# Preflight revision 3: classify source-channel membership API responses safely.
 
 'on':
   push:
