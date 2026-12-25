@@ -8,6 +8,8 @@ The workflow downloads the private `Scene Finder Cloud Runtime v1.2.17` release,
 
 It does **not** publish to Telegram, scan Instagram, modify the private source repository, or schedule itself. No application source code, database, Telegram credentials, Instagram session, or private configuration belongs in this public repository.
 
+A separate public-runner smoke test completed successfully on GitHub-hosted Ubuntu 26.04. It used the standard runner and did not access private code or secrets. This confirms that the public runner itself is available.
+
 ## One-time setup
 
 Create a fine-grained personal access token in GitHub with:
