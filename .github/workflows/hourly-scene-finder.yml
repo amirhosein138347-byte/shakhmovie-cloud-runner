@@ -203,11 +203,12 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py
+          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/parse_scene_finder_log.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py
           python -m pytest -q \
             .github/scripts/test_cloud_social_storylurk.py \
             .github/scripts/test_publisher_channel_ready.py \
             .github/scripts/test_daily_platform_quota.py \
+            .github/scripts/test_parse_scene_finder_log.py \
             .github/scripts/test_telegram_readonly_retry.py
 
       - name: Audit Telegram sources and enforce retired-source controls
