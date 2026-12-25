@@ -1,0 +1,98 @@
+name: Scene Finder read-only queue diagnostic
+
+'on':
+  push:
+    paths:
+      - '.github/workflows/diagnose-queue-readonly.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    if: contains(github.event.head_commit.message, '[queue-diagnostic-20261225]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout private Scene Finder state
+        uses: actions/checkout@v4
+        with:
+          repository: amirhosein138347-byte/shakhmovie
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Inspect SQLite state without reading captions or media URLs
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sqlite3, json, datetime, re
+          from pathlib import Path
+          p=Path('.cloud_state/data/SceneFinder/scene_finder.db')
+          if not p.exists():
+              print('DIAG_DB_MISSING=true')
+              raise SystemExit(2)
+          con=sqlite3.connect(f'file:{p.resolve()}?mode=ro', uri=True)
+          con.row_factory=sqlite3.Row
+          tables={r['name'] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          print('DB_SIZE_BYTES='+str(p.stat().st_size))
+          print('TABLES='+json.dumps(sorted(t for t in tables if any(k in t.lower() for k in ('social','hourly','item','photo','source','review','queue')))))
+          for t in sorted(tables):
+              if any(k in t.lower() for k in ('social','hourly','item','photo','source','review','queue')):
+                  cols=[r['name'] for r in con.execute(f'PRAGMA table_info("{t}")')]
+                  print('SCHEMA '+t+'='+json.dumps(cols))
+          now=datetime.datetime.now(datetime.timezone.utc)
+          def age_minutes(v):
+              if not v: return None
+              try:
+                  d=datetime.datetime.fromisoformat(str(v).replace('Z','+00:00'))
+                  if d.tzinfo is None: d=d.replace(tzinfo=datetime.timezone.utc)
+                  return round((now-d.astimezone(datetime.timezone.utc)).total_seconds()/60,1)
+              except Exception: return None
+          def err_class(v):
+              s=str(v or '').lower()
+              if not s: return 'none'
+              if '429' in s or 'too many' in s or 'محدود' in s: return 'rate_limited'
+              if any(x in s for x in ('captcha','human','بررسی انسانی')): return 'human_check'
+              if any(x in s for x in ('private','خصوصی')): return 'private'
+              if any(x in s for x in ('login','instaloader','ورود')): return 'login_required'
+              return 'other_error'
+          if 'cloud_social_sources' in tables:
+              rows=con.execute("SELECT handle,enabled,platform,last_scan_at,last_error FROM cloud_social_sources ORDER BY enabled DESC,handle").fetchall()
+              print('SOCIAL_SOURCES='+json.dumps([{'handle':r['handle'],'enabled':r['enabled'],'platform':r['platform'],'scan_age_min':age_minutes(r['last_scan_at']),'error_class':err_class(r['last_error'])} for r in rows],ensure_ascii=False))
+          if 'cloud_social_source_scan_state' in tables:
+              rows=con.execute("SELECT name,last_handle,updated_at FROM cloud_social_source_scan_state").fetchall()
+              print('SOCIAL_SCAN_CURSOR='+json.dumps([{'name':r['name'],'last_handle':r['last_handle'],'age_min':age_minutes(r['updated_at'])} for r in rows],ensure_ascii=False))
+          if 'cloud_social_editorial_reviews' in tables:
+              rows=con.execute("SELECT decision,content_type,COUNT(*) n FROM cloud_social_editorial_reviews GROUP BY decision,content_type ORDER BY n DESC").fetchall()
+              print('EDITORIAL_REVIEWS='+json.dumps([dict(r) for r in rows],ensure_ascii=False))
+          for t in sorted(tables):
+              if t in ('cloud_hourly_slots','cloud_photoshoot_auto_queue','photoshoot_publication_drafts','photoshoot_items'):
+                  cols=[r['name'] for r in con.execute(f'PRAGMA table_info("{t}")')]
+                  print('COUNTS '+t)
+                  for col in ('status','platform','source_platform','delivery_mode'):
+                      if col in cols:
+                          rows=con.execute(f'SELECT "{col}" AS k,COUNT(*) n FROM "{t}" GROUP BY "{col}" ORDER BY n DESC').fetchall()
+                          print(t+'_'+col+'='+json.dumps([dict(r) for r in rows],ensure_ascii=False))
+                  print(t+'_total='+str(con.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]))
+                  timecol=next((c for c in ('updated_at','created_at','first_seen_at','published_at') if c in cols),None)
+                  if timecol:
+                      cutoff=(now-datetime.timedelta(hours=30)).isoformat()
+                      print(t+'_recent_30h='+str(con.execute(f'SELECT COUNT(*) FROM "{t}" WHERE "{timecol}">=?',(cutoff,)).fetchone()[0]))
+          # Platform and age counts from the main content table, if present.
+          for t in ('items','content_items','cloud_items','cloud_content_items'):
+              if t in tables:
+                  cols=[r['name'] for r in con.execute(f'PRAGMA table_info("{t}")')]
+                  print('MAIN_TABLE='+t)
+                  print('MAIN_COLUMNS='+json.dumps(cols))
+                  for col in ('platform','source_platform','status','source_type'):
+                      if col in cols:
+                          rows=con.execute(f'SELECT "{col}" AS k,COUNT(*) n FROM "{t}" GROUP BY "{col}" ORDER BY n DESC').fetchall()
+                          print('MAIN_'+col+'='+json.dumps([dict(r) for r in rows],ensure_ascii=False))
+                  break
+          con.close()
+          print('READ_ONLY_DIAGNOSTIC_COMPLETE=true')
+          PY
