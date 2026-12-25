@@ -1,5 +1,5 @@
 name: ShakhMovies channel to admin-group mirror
-# Revision 5: stagger schedule away from crowded minute zero and run safe incremental mirror on workflow updates.
+# Revision 6: single authorized catch-up test for channel message 20948; cursor returns to normal after copy.
 
 'on':
   push:
