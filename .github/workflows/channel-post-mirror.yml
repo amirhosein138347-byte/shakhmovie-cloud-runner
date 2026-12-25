@@ -1,5 +1,5 @@
 name: ShakhMovies channel to admin-group mirror
-# Preflight revision 4: test public-preview copying directly; preserve safe retry after explicit rejection.
+# Revision 5: stagger schedule away from crowded minute zero and run safe incremental mirror on workflow updates.
 
 'on':
   push:
@@ -7,7 +7,7 @@ name: ShakhMovies channel to admin-group mirror
     paths:
       - '.github/workflows/channel-post-mirror.yml'
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
     inputs:
       live:
@@ -66,7 +66,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MIRROR_MODE: ${{ github.event_name == 'push' && 'baseline' || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run') }}
+          MIRROR_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run' }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
@@ -94,7 +94,7 @@ jobs:
           fi
 
       - name: Copy newly published channel posts to the admin group
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)
+        if: github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)
         working-directory: source
         shell: bash
         env:
@@ -107,7 +107,7 @@ jobs:
             --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist successful mirror cursor
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live))
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live))
         working-directory: runner
         shell: bash
         run: |
@@ -138,7 +138,7 @@ jobs:
             echo '- Copy method: Telegram copyMessages (media albums kept together)'
             echo '- Main channel publishing: not performed'
             if [ "${{ github.event_name }}" = 'push' ]; then
-              echo '- Initial run: baseline only; no historical messages copied'
+              echo '- Mode: incremental mirror smoke test after workflow update; only posts newer than the saved cursor are eligible'
             elif [ "${{ github.event_name }}" = 'schedule' ]; then
               echo '- Mode: scheduled incremental mirror'
             else
