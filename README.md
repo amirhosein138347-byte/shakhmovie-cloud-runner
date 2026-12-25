@@ -1,38 +1,51 @@
-# ShakhMovies Cloud Runner — Safe Validation
+# ShakhMovies Cloud Runner
 
-This public repository is a minimal, manual-only validation runner for the private ShakhMovies / Scene Finder runtime.
+This repository hosts the **public GitHub Actions runner definitions** for the ShakhMovies / Scene Finder system. The application source, SQLite database, configuration, reports, media state, and delivery history remain in the private repository `amirhosein138347-byte/shakhmovie`.
 
-## What it does
+The standard GitHub-hosted Ubuntu runner was smoke-tested successfully. Standard GitHub-hosted runners in public repositories are free; this is why the runner repository is public while all operational data stays private.
 
-The workflow downloads the private `Scene Finder Cloud Runtime v1.2.17` release, verifies its SHA-256 checksum and GitHub release digest, checks ZIP integrity and the version marker, installs dependencies, compiles the runtime, and runs its regression tests.
+## How it works
 
-It does **not** publish to Telegram, scan Instagram, modify the private source repository, or schedule itself. No application source code, database, Telegram credentials, Instagram session, or private configuration belongs in this public repository.
+- Hourly Scene Finder runs at :17 and :47, with the existing 30-post daily cap and 60/40 editorial preferences.
+- Photoshoot Radar checks every 10 minutes and retains its immediate, strict gallery and image-quality gates.
+- Instagram competitor monitoring runs every six hours.
+- All three workflows share one concurrency group in this repository. They check out the private source, load the same private SQLite state, and write state/report updates back to the private source repository.
+- Runtime v1.2.17 is downloaded from the private release and verified against both SHA-256 and GitHub's release digest.
+- Public job logs deliberately do not print raw captions, profile results, media URLs, database records, or Telegram message identifiers.
 
-A separate public-runner smoke test completed successfully on GitHub-hosted Ubuntu 26.04. It used the standard runner and did not access private code or secrets. This confirms that the public runner itself is available.
+**Do not run the old private-repository schedules at the same time.** The private workflows are being switched to an inert dispatch event so the public runner is the sole scheduled writer. The private source and its state are not copied into this public repository.
 
-## One-time setup
+## Required Actions secrets
 
-Create a fine-grained personal access token in GitHub with:
-- Resource owner: your GitHub account.
-- Repository access: **Only select repositories** → `shakhmovie`.
-- Repository permission: **Contents: Read-only**.
-- No write permissions.
+GitHub does not expose the values of existing Actions secrets, so their values cannot be copied or recovered through the GitHub connection. Add the same existing values manually from your secure records. Never paste them into chat or commit them into files.
 
-In this repository, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+Open **Settings → Secrets and variables → Actions → New repository secret** and add:
 
-- Name: `SF_PRIVATE_REPO_TOKEN`
-- Value: the fine-grained token.
+| Secret name | Value / permission |
+|---|---|
+| `SF_PRIVATE_REPO_TOKEN` | Fine-grained PAT limited to the single private repo `shakhmovie`, with **Contents: Read and write**. Required to check out code, download the private release, and commit SQLite/report state back to the private repo. |
+| `GEMINI_API_KEY` | Existing Gemini API key used by Scene Finder. |
+| `TELEGRAM_BOT_TOKEN` | Existing Telegram bot token used by the publisher. |
+| `TELEGRAM_CHAT_ID` | Existing Telegram archive/group chat ID. |
 
-Never paste the token into chat or commit it to a file.
+Do not give the PAT access to other repositories or any permissions beyond Contents read/write. Set an expiry and rotate it when needed.
 
-## Run
+## Start safely
 
-Open **Actions → ShakhMovies backup runtime validation → Run workflow** on branch `main`.
+1. Configure all four secrets.
+2. Open **Actions → ShakhMovies hourly content engine → Run workflow** and leave `dry_run=true` for the first complete pipeline check.
+3. Run **ShakhMovies immediate photoshoot publisher** manually with `dry_run=true` as a separate validation.
+4. Review the run summaries before relying on scheduled delivery.
 
-A successful run validates the published runtime package on this runner. It does not prove that live publishing is operational.
+Scheduled runs are configured as production runs and will publish only after all required secrets are present and the private source checkout succeeds.
 
-## Live failover safety
+## Fifteen-day rotation
 
-Do not turn this repository into a second live publisher yet. GitHub concurrency locks are repository-scoped, so a lock here cannot prevent a simultaneous run in the private repository. Running both publishers could create duplicate Telegram posts or conflicting state.
+A private-repository Actions allowance is shared at the GitHub account/billing-cycle level, so switching between two private repositories every 15 days does not refresh it. Standard GitHub-hosted runners in public repositories are free. This runner can therefore stay active continuously; rotating the repositories is unnecessary.
 
-A live failover requires shared atomic delivery locking and one authoritative delivery-state store first. Until implemented and tested, keep this workflow manual and validation-only.
+## Safety and privacy
+
+- Keep `shakhmovie` private.
+- Never commit the private database, configuration, reports, runtime ZIP, tokens, cookies, or Instagram sessions here.
+- Do not upload raw logs or artifacts from the private pipeline to this public repository.
+- Do not create a second active publisher in the private repository. The public runner workflows are the only scheduled state writers.
