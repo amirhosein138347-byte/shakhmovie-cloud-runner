@@ -9,10 +9,18 @@
     "source_count": 1
   },
   "last_source_message_id": 20947,
-  "pending_batch": null,
+  "pending_batch": {
+    "first_source_message_id": 20948,
+    "last_source_message_id": 20949,
+    "prepared_at": "2026-12-25T21:05:41+00:00",
+    "source_message_ids": [
+      20948,
+      20949
+    ]
+  },
   "schema_version": 1,
   "source_chat_id": -1001131038525,
   "source_username": "shakhmovies",
   "target_chat_fingerprint": "28dbd39a8d72976f52a72adf6d31e946d2878e95adb3a36d420ec41bff2a00f5",
-  "updated_at": "2026-12-25T21:05:13.780Z"
+  "updated_at": "2026-12-25T21:05:41+00:00"
 }
