@@ -104,6 +104,7 @@ jobs:
             echo "## ShakhMovies content-style validation passed"
             echo
             echo "- Persian-first source rotation: tested"
+            echo "- Collector syntax check: passed"
             echo "- Cinema vs general 60/40 categorization: tested"
             echo "- Betting, off-topic and generic promotion rejection: tested"
             echo "- Public media ingestion and album preservation: tested"
