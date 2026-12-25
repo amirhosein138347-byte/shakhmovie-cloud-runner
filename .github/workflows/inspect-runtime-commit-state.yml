@@ -8,6 +8,7 @@ name: Inspect Scene Finder state persistence source
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   inspect-runtime:
@@ -64,3 +65,11 @@ jobs:
           PY
 
 # Trigger an isolated read-only inspection after workflow registration.
+
+      - name: Cancel stale dry-run Scene Finder attempt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run cancel 51851581471 --repo amirhosein138347-byte/shakhmovie-cloud-runner || true
