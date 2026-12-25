@@ -237,6 +237,7 @@ jobs:
             fi
           fi
 
+  # Read-only status probe; does not initialize publishing or call Telegram.
   diagnostic:
     if: contains(github.event.head_commit.message, 'ADMIN_SAMPLE_STATUS_CHECK_20261225')
     runs-on: ubuntu-latest
