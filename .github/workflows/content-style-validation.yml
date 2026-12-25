@@ -114,6 +114,8 @@ jobs:
           assert callable(prepare)
           photoshoot_workflow = Path("../.github/workflows/photoshoot-auto-publisher.yml").read_text(encoding="utf-8")
           assert '(cd "$SOURCE_DIR" && python .github/scripts/patch_publisher_channel_ready.py)' in photoshoot_workflow
+          assert 'test_publisher_channel_ready.py' in photoshoot_workflow
+          assert 'current-channel-policy/test_publisher_channel_ready.py' in photoshoot_workflow
           caption = prepare(
               "این سکانس از سریال Dark یکی از غافلگیرکننده‌ترین لحظه‌های داستانه.",
               {"content_type": "scene_clip"},
