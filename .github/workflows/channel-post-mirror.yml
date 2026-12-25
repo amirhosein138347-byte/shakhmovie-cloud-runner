@@ -1,5 +1,5 @@
 name: ShakhMovies channel to admin-group mirror
-# Revision 7: read public channel preview and upload media to the admin group; no source-channel bot membership.
+# Revision 8: case-insensitive public preview parser; authorized one-off upload test is restricted to post 20948.
 
 'on':
   push:
