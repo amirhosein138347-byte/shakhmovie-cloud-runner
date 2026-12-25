@@ -1,6 +1,9 @@
 name: ShakhMovies immediate photoshoot publisher
 
 'on':
+  # Scan and deliver fresh photoshoot content outside the normal daily cap.
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
