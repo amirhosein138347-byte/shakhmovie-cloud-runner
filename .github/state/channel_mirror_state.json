@@ -8,28 +8,21 @@
     "rejected_at": "2026-12-25T20:13:47+00:00",
     "source_count": 1
   },
-  "last_source_message_id": 20948,
+  "last_source_message_id": 20949,
   "last_successful_batch": {
-    "completed_at": "2026-12-25T21:06:33+00:00",
+    "completed_at": "2026-12-25T21:20:35+00:00",
     "copied_count": 1,
-    "first_source_message_id": 20948,
-    "last_source_message_id": 20948,
-    "source_count": 1,
-    "target_message_ids": [
-      4427
-    ]
-  },
-  "pending_batch": {
     "first_source_message_id": 20949,
     "last_source_message_id": 20949,
-    "prepared_at": "2026-12-25T21:20:27+00:00",
-    "source_message_ids": [
-      20949
+    "source_count": 1,
+    "target_message_ids": [
+      4428
     ]
   },
+  "pending_batch": null,
   "schema_version": 1,
   "source_chat_id": -1001131038525,
   "source_username": "shakhmovies",
   "target_chat_fingerprint": "28dbd39a8d72976f52a72adf6d31e946d2878e95adb3a36d420ec41bff2a00f5",
-  "updated_at": "2026-12-25T21:20:27+00:00"
+  "updated_at": "2026-12-25T21:20:35+00:00"
 }
