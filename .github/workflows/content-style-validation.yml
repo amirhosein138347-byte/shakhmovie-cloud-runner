@@ -153,6 +153,7 @@ jobs:
             echo "- Persian-first source rotation: tested"
             echo "- Collector syntax check: passed"
             echo "- Gemini visual/semantic editorial decision: tested with mocked model responses"
+            echo "- Editorial review prompt hides source handle to prevent source-name bias"
             echo "- Empty, foreign-language and holiday captions are not rejected by word/language rules"
             echo "- Model rejection overrides caption keyword matches"
             echo "- Semantic review cache prevents repeated calls for the same post"
