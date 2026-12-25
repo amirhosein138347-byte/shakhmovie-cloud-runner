@@ -1,0 +1,86 @@
+name: ShakhMovies Instagram competitor monitor
+
+'on':
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scene-finder-shared-state
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  competitor-monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_REPO: amirhosein138347-byte/shakhmovie
+      SOURCE_DIR: ${{ github.workspace }}/source
+
+    steps:
+      - name: Require private source token
+        shell: bash
+        env:
+          SF_PRIVATE_REPO_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${SF_PRIVATE_REPO_TOKEN:-}" || {
+            echo "::error::Missing required Actions secret SF_PRIVATE_REPO_TOKEN"
+            exit 1
+          }
+
+      - name: Checkout private monitor code and cursor
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          fetch-depth: 10
+          persist-credentials: true
+
+      - name: Set up Python and browser
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Install Playwright
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "playwright>=1.48,<2"
+          python -m playwright install chromium --with-deps
+
+      - name: Scan tracked public Instagram profiles privately
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          python -m py_compile .github/scripts/instagram_competitor_monitor.py
+          if ! python .github/scripts/instagram_competitor_monitor.py > "$RUNNER_TEMP/instagram-monitor.log" 2>&1; then
+            echo "::error::Instagram competitor monitor failed. Private scan output was not exposed publicly."
+            exit 1
+          fi
+          grep -q '^INSTAGRAM_MONITOR_SUMMARY=' "$RUNNER_TEMP/instagram-monitor.log"
+          echo "Instagram monitor completed; private report and cursor will be saved to the private repository."
+
+      - name: Persist monitor cursor and report privately
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .cloud_state/instagram_competitor_monitor.json reports/instagram_competitor_monitor_latest.md
+          if git diff --cached --quiet; then
+            echo "No private monitor-state changes."
+            exit 0
+          fi
+          git commit -m "Update private Instagram monitor snapshot from public runner [skip ci]"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
