@@ -241,6 +241,8 @@ jobs:
   diagnostic:
     if: contains(github.event.head_commit.message, 'ADMIN_SAMPLE_STATUS_CHECK_20261225')
     runs-on: ubuntu-latest
+    env:
+      SOURCE_REPO: amirhosein138347-byte/shakhmovie
     steps:
       - name: Checkout private database state
         uses: actions/checkout@v7.0.1
