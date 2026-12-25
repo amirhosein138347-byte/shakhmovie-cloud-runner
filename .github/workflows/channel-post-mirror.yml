@@ -2,7 +2,14 @@ name: ShakhMovies channel to admin-group mirror
 # Revision 8: case-insensitive public preview parser; authorized one-off upload test is restricted to post 20948.
 
 'on':
-  # Automated mirroring is intentionally paused. Manual runs only.
+  # Mirror new public-channel posts into the private admin group every 15 minutes.
+  schedule:
+    - cron: '*/15 * * * *'
+  # Changes to this workflow trigger a safe, non-sending preflight.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/channel-post-mirror.yml'
   workflow_dispatch:
     inputs:
       live:
@@ -68,7 +75,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MIRROR_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.live) && 'prepare' || 'dry-run' }}
+          MIRROR_MODE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run' }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
@@ -96,7 +103,7 @@ jobs:
           fi
 
       - name: Re-upload new public channel posts and media to the admin group
-        if: github.event_name == 'workflow_dispatch' && inputs.live
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)
         working-directory: source
         shell: bash
         env:
@@ -109,7 +116,7 @@ jobs:
             --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist cursor after successful admin-group re-upload
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.live
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live))
         working-directory: runner
         shell: bash
         run: |
@@ -139,5 +146,5 @@ jobs:
             echo '- Destination: configured admin archive group'
             echo '- Transfer method: public preview read + media download + Telegram sendPhoto/sendVideo/sendMediaGroup (albums grouped)'
             echo '- Main channel publishing: not performed'
-            echo '- Mode: manual preflight / requested live run; automated schedule is paused'
+            echo '- Mode: automatic live mirror every 15 minutes; manual runs remain dry-run unless explicitly approved'
           } >> "$GITHUB_STEP_SUMMARY"
