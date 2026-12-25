@@ -262,7 +262,11 @@ jobs:
           fi
           python - "$log" <<'PY'
           import json
+          import os
+          import re
+          import sqlite3
           import sys
+          from pathlib import Path
           from collections import Counter
 
           allowed = {
@@ -342,6 +346,58 @@ jobs:
               print(f"safe_event_count.{event}={count}")
           for row in summaries[-20:]:
               print("safe_event=" + json.dumps(row, ensure_ascii=False, sort_keys=True))
+
+          # Expose only the exception class, never its message or traceback content.
+          log_lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
+          terminal_type = None
+          for line in reversed(log_lines):
+              candidate = line.strip()
+              match = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::|$)", candidate)
+              if match:
+                  terminal_type = match.group(1).split(".")[-1]
+                  break
+          print("safe_terminal_exception_type=" + (terminal_type or "not_found"))
+          print("safe_traceback_frame_count=" + str(sum(1 for line in log_lines if line.lstrip().startswith('File "') )))
+
+          # Summarize local delivery-state tables without captions, URLs or media metadata.
+          db_path = Path(os.environ.get("XDG_DATA_HOME", "")) / "SceneFinder" / "scene_finder.db"
+          print("safe_state_db_present=" + str(db_path.is_file()).lower())
+          if db_path.is_file():
+              try:
+                  with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as db:
+                      tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                      for table in ("publication_drafts", "cloud_hourly_slots"):
+                          if table not in tables:
+                              print(f"safe_db_table.{table}=missing")
+                              continue
+                          columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                          if "status" in columns:
+                              statuses = db.execute(
+                                  f"SELECT lower(status), COUNT(*) FROM {table} GROUP BY lower(status)"
+                              ).fetchall()
+                              print(f"safe_db_status_counts.{table}=" + json.dumps(
+                                  {str(status): int(count) for status, count in statuses},
+                                  sort_keys=True,
+                              ))
+                          if table == "publication_drafts" and {"item_id", "status"}.issubset(columns):
+                              id_column = next((name for name in ("telegram_message_id", "message_id") if name in columns), None)
+                              updated_column = "updated_at" if "updated_at" in columns else None
+                              select = ["item_id", "status"]
+                              select.append(id_column if id_column else "NULL")
+                              select.append(updated_column if updated_column else "NULL")
+                              recent = db.execute(
+                                  f"SELECT {', '.join(select)} FROM publication_drafts "
+                                  "WHERE lower(status) IN ('sent','delivery_unknown','sending') "
+                                  "ORDER BY 4 DESC LIMIT 10"
+                              ).fetchall()
+                              for item_id, status, message_id, _ in recent:
+                                  print("safe_recent_delivery=" + json.dumps({
+                                      "item_id": int(item_id),
+                                      "status": str(status),
+                                      "message_id": int(message_id) if str(message_id or "").isdigit() else None,
+                                  }, sort_keys=True))
+              except Exception as exc:
+                  print("safe_state_db_read_error_type=" + type(exc).__name__)
           PY
 
       - name: Persist private database state
