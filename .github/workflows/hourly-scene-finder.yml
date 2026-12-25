@@ -218,7 +218,13 @@ jobs:
         run: |
           set -euo pipefail
           timeout 90s python .github/scripts/disable_mohemmovie_source.py
-          timeout 90s python .github/scripts/audit_telegram_sources.py
+          audit_path="$RUNNER_TEMP/telegram-source-audit.jsonl"
+          timeout 90s python .github/scripts/audit_telegram_sources.py > "$audit_path"
+          grep -q '"candidate_gate_distribution"' "$audit_path" || {
+            echo "::error::Telegram candidate gate diagnostics are missing from the source audit."
+            exit 1
+          }
+          cat "$audit_path"
 
       - name: Instrument Scene Finder return status safely
         if: steps.runtime.outputs.present == 'true'
