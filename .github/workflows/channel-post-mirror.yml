@@ -83,16 +83,42 @@ jobs:
             --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist cursor and at-most-once send reservation before copying
+        id: reservation
         if: always()
         working-directory: runner
         shell: bash
+        env:
+          MIRROR_LIVE_RUN: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'true' || 'false' }}
         run: |
           set -euo pipefail
+          if [[ "$MIRROR_LIVE_RUN" == "true" ]]; then
+            python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          path = Path(".github/state/channel_mirror_state.json")
+          reserved = False
+          if path.exists():
+              state = json.loads(path.read_text(encoding="utf-8"))
+              pending = state.get("pending_batch")
+              if isinstance(pending, dict) and not pending.get("uncertain"):
+                  pending["uncertain"] = True
+                  pending["reservation_started_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                  pending["reservation_run_id"] = os.environ.get("GITHUB_RUN_ID", "")
+                  state["pending_batch"] = pending
+                  path.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                  reserved = True
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("reserved_now=" + ("true" if reserved else "false") + "\\n")
+          PY
+          else
+            echo "reserved_now=false" >> "$GITHUB_OUTPUT"
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f .github/state/channel_mirror_state.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
-            git commit -m 'Persist ShakhMovies channel mirror cursor'
+            git commit -m 'Persist ShakhMovies channel mirror cursor and send reservation'
             git fetch origin main
             if ! git rebase origin/main; then
               git rebase --abort || true
@@ -103,12 +129,13 @@ jobs:
           fi
 
       - name: Re-upload new public channel posts and media to the admin group
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)
+        if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && steps.reservation.outputs.reserved_now == 'true'
         working-directory: source
         shell: bash
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MIRROR_ALLOW_UNCERTAIN_CURRENT_RUN: 'true'
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
