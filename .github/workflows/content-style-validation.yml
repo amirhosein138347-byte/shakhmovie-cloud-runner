@@ -115,7 +115,7 @@ jobs:
               "این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.",
               {"content_type": "scene_clip"},
           )
-          assert caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          assert caption.endswith("#RandleMcMurphy\n@shakhmovies")
           try:
               prepare(
                   "این ویدیو خیلی خوب و دوست‌داشتنی است.",
