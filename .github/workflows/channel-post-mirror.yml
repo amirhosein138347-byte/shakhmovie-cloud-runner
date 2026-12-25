@@ -75,7 +75,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MIRROR_MODE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run' }}
+          MIRROR_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run' }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
@@ -88,7 +88,7 @@ jobs:
         working-directory: runner
         shell: bash
         env:
-          MIRROR_LIVE_RUN: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'true' || 'false' }}
+          MIRROR_LIVE_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [[ "$MIRROR_LIVE_RUN" == "true" ]]; then
@@ -129,7 +129,7 @@ jobs:
           fi
 
       - name: Re-upload new public channel posts and media to the admin group
-        if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && steps.reservation.outputs.reserved_now == 'true'
+        if: (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && steps.reservation.outputs.reserved_now == 'true'
         working-directory: source
         shell: bash
         env:
@@ -143,7 +143,7 @@ jobs:
             --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist cursor after successful admin-group re-upload
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live))
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live))
         working-directory: runner
         shell: bash
         run: |
@@ -173,5 +173,5 @@ jobs:
             echo '- Destination: configured admin archive group'
             echo '- Transfer method: public preview read + media download + Telegram sendPhoto/sendVideo/sendMediaGroup (albums grouped)'
             echo '- Main channel publishing: not performed'
-            echo '- Mode: automatic live mirror every 15 minutes; manual runs remain dry-run unless explicitly approved'
+            echo '- Mode: live mirror on workflow updates and every 15 minutes; manual runs remain dry-run unless explicitly approved'
           } >> "$GITHUB_STEP_SUMMARY"
