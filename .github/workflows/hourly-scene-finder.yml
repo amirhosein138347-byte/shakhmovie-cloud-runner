@@ -229,13 +229,65 @@ jobs:
           import py_compile
           cloud_path = Path("cloud_runner.py")
           cloud_source = cloud_path.read_text(encoding="utf-8")
-          old_push = 'subprocess.run(["git", "push"], cwd=ROOT, capture_output=True, text=True)'
-          new_push = 'subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=ROOT, capture_output=True, text=True)'
-          if cloud_source.count(old_push) != 1:
-              raise SystemExit("Expected one bare Git push in _commit_state; refusing a silent no-op.")
-          cloud_path.write_text(cloud_source.replace(old_push, new_push, 1), encoding="utf-8")
+          old_block = """    fetch_proc = subprocess.run(["git", "fetch", "origin", "main"], cwd=ROOT, capture_output=True, text=True)
+          if fetch_proc.returncode:
+              raise RuntimeError("دریافت آخرین وضعیت مخزن GitHub ناموفق بود؛ ذخیره وضعیت و انتشار متوقف شد.")
+          rebase_proc = subprocess.run(["git", "rebase", "origin/main"], cwd=ROOT, capture_output=True, text=True)
+          if rebase_proc.returncode:
+              subprocess.run(["git", "rebase", "--abort"], cwd=ROOT, capture_output=True, text=True)
+              raise RuntimeError("تعارض در ادغام وضعیت ابری با مخزن GitHub؛ برای جلوگیری از ارسال بدون قفل پایدار، انتشار متوقف شد.")
+          proc = subprocess.run(["git", "push"], cwd=ROOT, capture_output=True, text=True)
+          if proc.returncode:
+              raise RuntimeError("ذخیره وضعیت ابری در مخزن خصوصی GitHub ناموفق شد؛ برای جلوگیری از ارسال بدون ثبت قفل، انتشار متوقف شد.")
+          return True"""
+          new_block = """    # The cloud workflow temporarily patches tracked Runtime files before this
+          # function runs. Commit the durable DB first, then stash those overlays
+          # so Git can rebase a clean worktree. Restore them after every outcome.
+          dirty_proc = subprocess.run(["git", "diff", "--quiet"], cwd=ROOT, capture_output=True, text=True)
+          if dirty_proc.returncode not in (0, 1):
+              raise RuntimeError("بررسی تغییرات موقت Runtime پیش از ذخیره وضعیت ناموفق بود.")
+          overlay_stashed = False
+          if dirty_proc.returncode == 1:
+              stash_proc = subprocess.run(
+                  ["git", "stash", "push", "--quiet", "-m", "Scene Finder temporary cloud Runtime overlay"],
+                  cwd=ROOT, capture_output=True, text=True,
+              )
+              if stash_proc.returncode:
+                  raise RuntimeError("کنارگذاشتن موقت تغییرات Runtime برای ذخیره وضعیت ناموفق بود.")
+              overlay_stashed = True
+
+          def _restore_runtime_overlay():
+              if not overlay_stashed:
+                  return
+              restore_proc = subprocess.run(
+                  ["git", "stash", "pop", "--quiet"],
+                  cwd=ROOT, capture_output=True, text=True,
+              )
+              if restore_proc.returncode:
+                  raise RuntimeError("بازگرداندن تغییرات موقت Runtime پس از ذخیره وضعیت ناموفق بود؛ stash محلی حفظ شده است.")
+
+          try:
+              fetch_proc = subprocess.run(["git", "fetch", "origin", "main"], cwd=ROOT, capture_output=True, text=True)
+              if fetch_proc.returncode:
+                  raise RuntimeError("دریافت آخرین وضعیت مخزن GitHub ناموفق بود؛ ذخیره وضعیت و انتشار متوقف شد.")
+              rebase_proc = subprocess.run(["git", "rebase", "origin/main"], cwd=ROOT, capture_output=True, text=True)
+              if rebase_proc.returncode:
+                  subprocess.run(["git", "rebase", "--abort"], cwd=ROOT, capture_output=True, text=True)
+                  raise RuntimeError("تعارض در ادغام وضعیت ابری با مخزن GitHub؛ برای جلوگیری از ارسال بدون قفل پایدار، انتشار متوقف شد.")
+              proc = subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=ROOT, capture_output=True, text=True)
+              if proc.returncode:
+                  raise RuntimeError("ذخیره وضعیت ابری در مخزن خصوصی GitHub ناموفق شد؛ برای جلوگیری از ارسال بدون ثبت قفل، انتشار متوقف شد.")
+          except Exception:
+              _restore_runtime_overlay()
+              raise
+          _restore_runtime_overlay()
+          return True"""
+          if cloud_source.count(old_block) != 1:
+              raise SystemExit("Expected the complete original _commit_state Git block exactly once; refusing a silent no-op.")
+          cloud_source = cloud_source.replace(old_block, new_block, 1)
+          cloud_path.write_text(cloud_source, encoding="utf-8")
           py_compile.compile(str(cloud_path), doraise=True)
-          print("Scene Finder state persistence now pushes explicitly to origin HEAD:main.")
+          print("Scene Finder persistence now stashes temporary tracked overlays around rebase and restores them.")
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
