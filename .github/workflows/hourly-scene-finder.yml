@@ -185,6 +185,8 @@ jobs:
           allowed = {
               "social_source_scan_complete", "social_source_scan_warning",
               "social_source_scan_failed", "instagram_post_rejected_quality",
+              "instagram_post_semantic_approved", "instagram_post_semantic_rejected",
+              "instagram_post_semantic_unavailable",
               "source_scan_complete", "dialogue_scan_complete", "dialogue_scan_failed",
               "candidate_pool_prepared", "candidate_media_quality_passed",
               "candidate_skipped_media_quality", "dry_run_candidate",
