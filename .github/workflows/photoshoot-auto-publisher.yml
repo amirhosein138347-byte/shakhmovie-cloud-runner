@@ -76,7 +76,11 @@ jobs:
           digest="$(gh api "repos/$SOURCE_REPO/releases/tags/$RUNTIME_TAG" --jq ".assets[] | select(.name == \"$RUNTIME_ASSET\") | .digest")"
           test -n "$expected" && test "$actual" = "$expected" && test "$digest" = "sha256:$actual"
           unzip -tq "$zip_path" >/dev/null
+          mkdir -p "$RUNNER_TEMP/current-channel-policy"
+          cp "$SOURCE_DIR/.github/scripts/patch_publisher_channel_ready.py" "$RUNNER_TEMP/current-channel-policy/"
           unzip -oq "$zip_path" -d "$SOURCE_DIR"
+          cp "$RUNNER_TEMP/current-channel-policy/patch_publisher_channel_ready.py" "$SOURCE_DIR/.github/scripts/"
+          python "$SOURCE_DIR/.github/scripts/patch_publisher_channel_ready.py"
           test "$(tr -d '\r\n' < "$SOURCE_DIR/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")" = '1.2.17'
           echo 'present=true' >> "$GITHUB_OUTPUT"
 
@@ -100,7 +104,8 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python -m compileall -q .github/scripts/auto_publish_photoshoots.py .github/scripts/patch_telegram_readonly_retry.py .github/scripts/test_telegram_readonly_retry.py .github/scripts/audit_photoshoot_state.py photoshoot_radar.py publisher.py source_bank.py media_quality.py
+          python -m compileall -q .github/scripts/auto_publish_photoshoots.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/test_publisher_channel_ready.py .github/scripts/patch_telegram_readonly_retry.py .github/scripts/test_telegram_readonly_retry.py .github/scripts/audit_photoshoot_state.py photoshoot_radar.py publisher.py source_bank.py media_quality.py
+          python -m pytest -q .github/scripts/test_publisher_channel_ready.py
           python .github/scripts/auto_publish_photoshoots.py --self-test
 
       - name: Run photoshoot scan and delivery
