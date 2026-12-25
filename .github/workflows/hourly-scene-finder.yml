@@ -1,6 +1,8 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
