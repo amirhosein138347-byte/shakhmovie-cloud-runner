@@ -93,6 +93,36 @@ jobs:
                           rows=con.execute(f'SELECT "{col}" AS k,COUNT(*) n FROM "{t}" GROUP BY "{col}" ORDER BY n DESC').fetchall()
                           print('MAIN_'+col+'='+json.dumps([dict(r) for r in rows],ensure_ascii=False))
                   break
+          # Recent intake and daily delivery counts; do not emit captions or source URLs.
+          if 'items' in tables:
+              cutoff=(now-datetime.timedelta(hours=30)).isoformat()
+              recent=con.execute("SELECT platform,COUNT(*) n FROM items WHERE post_date>=? GROUP BY platform ORDER BY n DESC",(cutoff,)).fetchall()
+              print('RECENT_30H_BY_PLATFORM='+json.dumps([dict(r) for r in recent],ensure_ascii=False))
+              recent_sources=con.execute("SELECT platform,source_handle,COUNT(*) n FROM items WHERE post_date>=? GROUP BY platform,source_handle ORDER BY platform,n DESC",(cutoff,)).fetchall()
+              print('RECENT_30H_SOURCES='+json.dumps([dict(r) for r in recent_sources],ensure_ascii=False))
+              recent_quality=con.execute("SELECT platform,media_type,content_type,COUNT(*) n,SUM(CASE WHEN COALESCE(duplicate_of,'')='' THEN 1 ELSE 0 END) nonduplicate FROM items WHERE post_date>=? GROUP BY platform,media_type,content_type ORDER BY platform,n DESC",(cutoff,)).fetchall()
+              print('RECENT_30H_TYPES='+json.dumps([dict(r) for r in recent_quality],ensure_ascii=False))
+          if 'cloud_hourly_slots' in tables and 'items' in tables:
+              from zoneinfo import ZoneInfo
+              local_now=now.astimezone(ZoneInfo('Asia/Tehran'))
+              start_local=local_now.replace(hour=0,minute=0,second=0,microsecond=0)
+              end_local=start_local+datetime.timedelta(days=1)
+              start_utc=start_local.astimezone(datetime.timezone.utc).isoformat()
+              end_utc=end_local.astimezone(datetime.timezone.utc).isoformat()
+              sent=con.execute("""
+                  SELECT COALESCE(i.platform,'unknown') platform,COUNT(*) n
+                  FROM cloud_hourly_slots s LEFT JOIN items i ON i.id=s.item_id
+                  WHERE s.status='sent' AND s.updated_at>=? AND s.updated_at<?
+                  GROUP BY COALESCE(i.platform,'unknown') ORDER BY n DESC
+              """,(start_utc,end_utc)).fetchall()
+              print('TEHRAN_DAY_SENT='+json.dumps([dict(r) for r in sent],ensure_ascii=False))
+              print('TEHRAN_DAY_WINDOW='+json.dumps({'start_utc':start_utc,'end_utc':end_utc,'local_date':start_local.date().isoformat()}))
+          if 'photoshoot_sources' in tables:
+              rows=con.execute("SELECT source_key,enabled,last_scan_at,last_error FROM photoshoot_sources ORDER BY enabled DESC,source_key").fetchall()
+              print('PHOTOSHOOT_SOURCES='+json.dumps([{'source':r['source_key'],'enabled':r['enabled'],'scan_age_min':age_minutes(r['last_scan_at']),'error_class':err_class(r['last_error'])} for r in rows],ensure_ascii=False))
+          if 'photoshoot_source_health' in tables:
+              rows=con.execute("SELECT source_key,failure_streak,last_result,last_error,cooldown_until,last_success_at FROM photoshoot_source_health ORDER BY failure_streak DESC,source_key").fetchall()
+              print('PHOTOSHOOT_HEALTH='+json.dumps([{'source':r['source_key'],'failure_streak':r['failure_streak'],'last_result':r['last_result'],'error_class':err_class(r['last_error']),'cooldown_age_min':age_minutes(r['cooldown_until']),'success_age_min':age_minutes(r['last_success_at'])} for r in rows],ensure_ascii=False))
           con.close()
           print('READ_ONLY_DIAGNOSTIC_COMPLETE=true')
           PY
