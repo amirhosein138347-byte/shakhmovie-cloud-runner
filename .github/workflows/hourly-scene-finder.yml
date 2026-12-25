@@ -229,6 +229,10 @@ jobs:
             echo "::error::Runtime Telegram candidate-score diagnostics are missing from the source audit."
             exit 1
           }
+          grep -q '"full_source"' "$audit_path" || {
+            echo "::error::Full candidate selector source is missing from the read-only diagnostics."
+            exit 1
+          }
           cat "$audit_path"
 
       - name: Instrument Scene Finder return status safely
