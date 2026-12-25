@@ -82,11 +82,10 @@ jobs:
           backup="$RUNNER_TEMP/current-private-policy"
           mkdir -p "$backup/.github"
           cp "$SOURCE_DIR/cloud_social_storylurk.py" "$backup/"
-          cp "$SOURCE_DIR/.github/scripts" "$backup/.github/scripts" -r
-          cp "$SOURCE_DIR/.github/scripts/run_cloud_cycle_daily30.py" "$backup/.github/scripts/"
+          cp -a "$SOURCE_DIR/.github/scripts" "$backup/.github/"
           unzip -oq "$zip_path" -d "$SOURCE_DIR"
           cp "$backup/cloud_social_storylurk.py" "$SOURCE_DIR/"
-          cp "$backup/.github/scripts/." "$SOURCE_DIR/.github/scripts/" -r
+          cp -a "$backup/.github/scripts/." "$SOURCE_DIR/.github/scripts/"
           cd "$SOURCE_DIR"
           python .github/scripts/patch_cloud_runner_manual_review.py
           python .github/scripts/patch_cloud_runner_storylurk.py
