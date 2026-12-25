@@ -327,6 +327,12 @@ jobs:
               "candidate_pool_prepared": (
                   "candidate_count", "available_candidates", "items_count",
               ),
+              "candidate_media_quality_passed": (
+                  "item_id", "source_handle", "platform", "media_type", "score",
+              ),
+              "candidate_skipped_media_quality": (
+                  "item_id", "source_handle", "platform", "media_type", "reason",
+              ),
               "daily_platform_quota_selection": (
                   "selection_reason", "selected_platform", "tehran_day_total",
               ),
@@ -377,13 +383,31 @@ jobs:
           # Expose only the exception class, never its message or traceback content.
           log_lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
           terminal_type = None
+          terminal_message = ""
           for line in reversed(log_lines):
               candidate = line.strip()
-              match = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::|$)", candidate)
+              match = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::\\s*(.*))?$", candidate)
               if match:
                   terminal_type = match.group(1).split(".")[-1]
+                  terminal_message = (match.group(2) or "")[:500].casefold()
                   break
           print("safe_terminal_exception_type=" + (terminal_type or "not_found"))
+          category = "UNCLASSIFIED"
+          categories = [
+              ("DATABASE_STATE", r"sqlite|database|no such table|no such column|database is locked|integrity"),
+              ("AI_REWRITE", r"gemini|generative|model|rewrite|caption generation|candidate text"),
+              ("TELEGRAM_DELIVERY", r"telegram|sendphoto|sendvideo|sendmessage|sendmediagroup|upload|media_delivery"),
+              ("CHANNEL_READY_CAPTION", r"channel_ready_gate|caption_too_long|hashtag_spam|footer|caption_argument"),
+              ("RATE_LIMIT_OR_QUOTA", r"429|rate.?limit|quota|resource_exhausted|too many requests"),
+              ("SOURCE_SCAN", r"storylurk|instagram|source scan|profile|chromium|playwright"),
+          ]
+          for label, pattern in categories:
+              if re.search(pattern, terminal_message):
+                  category = label
+                  break
+          print("safe_exception_category=" + category)
+          code_match = re.search(r"\\b(400|401|403|404|408|409|413|422|429|500|502|503|504)\\b", terminal_message)
+          print("safe_exception_http_code=" + (code_match.group(1) if code_match else "none"))
           print("safe_traceback_frame_count=" + str(sum(1 for line in log_lines if line.lstrip().startswith('File "') )))
 
           # Summarize local delivery-state tables without captions, URLs or media metadata.
@@ -417,11 +441,30 @@ jobs:
                                   "WHERE lower(status) IN ('sent','delivery_unknown','sending') "
                                   "ORDER BY 4 DESC LIMIT 10"
                               ).fetchall()
-                              for item_id, status, message_id, _ in recent:
+                              for item_id, status, message_id, updated_at in recent:
                                   print("safe_recent_delivery=" + json.dumps({
                                       "item_id": int(item_id),
                                       "status": str(status),
                                       "message_id": int(message_id) if str(message_id or "").isdigit() else None,
+                                      "updated_at": str(updated_at or ""),
+                                  }, sort_keys=True))
+                          if table == "cloud_hourly_slots" and {"item_id", "status"}.issubset(columns):
+                              created_column = "created_at" if "created_at" in columns else None
+                              updated_column = "updated_at" if "updated_at" in columns else None
+                              time_col = updated_column or created_column
+                              select = ["item_id", "status"]
+                              select.append(created_column if created_column else "NULL")
+                              select.append(updated_column if updated_column else "NULL")
+                              order = f"ORDER BY {time_col} DESC" if time_col else ""
+                              recent_slots = db.execute(
+                                  f"SELECT {', '.join(select)} FROM cloud_hourly_slots {order} LIMIT 12"
+                              ).fetchall()
+                              for item_id, status, created_at, updated_at in recent_slots:
+                                  print("safe_recent_slot=" + json.dumps({
+                                      "item_id": int(item_id),
+                                      "status": str(status),
+                                      "created_at": str(created_at or ""),
+                                      "updated_at": str(updated_at or ""),
                                   }, sort_keys=True))
               except Exception as exc:
                   print("safe_state_db_read_error_type=" + type(exc).__name__)
