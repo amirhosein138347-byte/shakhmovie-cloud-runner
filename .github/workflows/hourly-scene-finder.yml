@@ -128,12 +128,21 @@ jobs:
           from pathlib import Path
           path = Path("tests/test_cloud_social_v1_2_17.py")
           source = path.read_text(encoding="utf-8")
+          function_name = "def test_candidate_selector_includes_instagram_items_in_normal_quality_gate"
+          start = source.find(function_name)
+          if start < 0:
+              raise SystemExit("Expected candidate-selector regression test was not found.")
+          next_function = source.find("\ndef ", start + len(function_name))
+          end = next_function if next_function >= 0 else len(source)
+          block = source[start:end]
           old = '"source_handle": "lugal.i"'
           new = '"source_handle": "cinemaafarsi"'
-          if old not in source:
-              raise SystemExit("Expected stale retired-source fixture was not found; refusing a silent no-op.")
-          path.write_text(source.replace(old, new, 1), encoding="utf-8")
-          print("Regression fixture now uses an active Instagram source.")
+          if block.count(old) != 1:
+              raise SystemExit("Expected exactly one retired-source fixture in candidate-selector test.")
+          block = block.replace(old, new, 1)
+          source = source[:start] + block + source[end:]
+          path.write_text(source, encoding="utf-8")
+          print("Candidate-selector regression fixture now uses an active Instagram source; persistence fixture remains unchanged.")
           PY
 
       - name: Compile and test the unmodified Runtime baseline
