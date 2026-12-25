@@ -80,7 +80,8 @@ jobs:
           cp "$SOURCE_DIR/.github/scripts/patch_publisher_channel_ready.py" "$RUNNER_TEMP/current-channel-policy/"
           unzip -oq "$zip_path" -d "$SOURCE_DIR"
           cp "$RUNNER_TEMP/current-channel-policy/patch_publisher_channel_ready.py" "$SOURCE_DIR/.github/scripts/"
-          python "$SOURCE_DIR/.github/scripts/patch_publisher_channel_ready.py"
+          # Run from the extracted Runtime root so the patcher finds publisher.py.
+          (cd "$SOURCE_DIR" && python .github/scripts/patch_publisher_channel_ready.py)
           test "$(tr -d '\r\n' < "$SOURCE_DIR/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")" = '1.2.17'
           echo 'present=true' >> "$GITHUB_OUTPUT"
 
