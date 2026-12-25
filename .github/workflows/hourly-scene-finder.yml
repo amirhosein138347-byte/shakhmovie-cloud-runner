@@ -1,10 +1,16 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hourly-scene-finder.yml'
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Manual validation only; publishing is paused during channel mirror migration'
+        description: 'Manual safety check; leave enabled unless a live send is explicitly intended'
         required: false
         type: boolean
         default: true
@@ -309,7 +315,7 @@ jobs:
               ),
               "instagram_source_result": (
                   "handle", "ok", "posts_returned", "fresh_media_posts",
-                  "editorially_rejected_posts",
+                  "unfiltered_imported_posts", "editorially_rejected_posts",
               ),
               "source_scan_complete": (
                   "sources_scanned", "sources_ok", "sources_failed",
