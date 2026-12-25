@@ -1,6 +1,10 @@
 name: ShakhMovies backup runtime validation
 
 'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-runtime-validation.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,19 +25,30 @@ jobs:
       RUNTIME_DIR: ${{ runner.temp }}/shakhmovies-runtime
 
     steps:
-      - name: Check that the read-only source token is configured
+      - name: Check private source access
+        id: token_check
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "::error::Missing Actions secret SF_PRIVATE_REPO_TOKEN."
-            exit 1
+          if [[ -n "${GH_TOKEN:-}" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Private source token is configured."
+            echo "- Private source token: configured" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Waiting for the repository Actions secret SF_PRIVATE_REPO_TOKEN."
+            {
+              echo "## Runner is ready; private source token is still required"
+              echo
+              echo "Add the fine-grained read-only token as the Actions secret `SF_PRIVATE_REPO_TOKEN`, then run this workflow manually."
+              echo "No private runtime files were downloaded and no publishing was attempted."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "Read-only source token is present."
 
       - name: Download private runtime release
+        if: steps.token_check.outputs.ready == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
@@ -44,6 +59,7 @@ jobs:
           gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET.sha256" --dir "$RUNTIME_DIR"
 
       - name: Verify release digest, checksum, ZIP, and version
+        if: steps.token_check.outputs.ready == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
@@ -72,11 +88,13 @@ jobs:
           echo "- SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Python
+        if: steps.token_check.outputs.ready == 'true'
         uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
 
       - name: Install runtime dependencies
+        if: steps.token_check.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -84,6 +102,7 @@ jobs:
           python -m pip install --disable-pip-version-check pytest
 
       - name: Compile runtime and run regression suite
+        if: steps.token_check.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -101,7 +120,8 @@ jobs:
             tests/test_daily_mix_and_30min_slots_v1_2_16.py \
             tests/test_cloud_social_v1_2_17.py
 
-      - name: Record successful validation
+      - name: Report validation status
+        if: steps.token_check.outputs.ready == 'true'
         shell: bash
         run: |
           {
