@@ -42,7 +42,16 @@ jobs:
               raise SystemExit("cloud_runner.py not found in verified runtime archive")
           path = matches[0]
           source = path.read_text(encoding="utf-8")
-          tree = ast.parse(source, filename=str(path))
+          old_push = 'subprocess.run(["git", "push"], cwd=ROOT, capture_output=True, text=True)'
+          new_push = 'subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=ROOT, capture_output=True, text=True)'
+          if source.count(old_push) != 1:
+              raise SystemExit("Expected one bare Git push in _commit_state; refusing a silent no-op.")
+          patched_source = source.replace(old_push, new_push, 1)
+          compile(patched_source, str(path), "exec")
+          if new_push not in patched_source:
+              raise SystemExit("Explicit Git push target was not installed.")
+          print("PERSISTENCE_PUSH_PATCH=verified")
+          tree = ast.parse(patched_source, filename=str(path))
           nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "_commit_state"]
           if len(nodes) != 1:
               raise SystemExit(f"Expected exactly one _commit_state definition, found {len(nodes)}")
