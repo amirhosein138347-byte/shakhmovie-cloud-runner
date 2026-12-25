@@ -1,6 +1,6 @@
 name: ShakhMovies backup runtime validation
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
