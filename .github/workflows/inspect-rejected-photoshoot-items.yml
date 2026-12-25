@@ -1,0 +1,103 @@
+name: Inspect pending photoshoot items (read only)
+
+'on':
+  push:
+    paths:
+      - '.github/workflows/inspect-rejected-photoshoot-items.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: contains(github.event.head_commit.message, '[inspect-photoshoot-items-20261225]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout private database state
+        uses: actions/checkout@v4
+        with:
+          repository: amirhosein138347-byte/shakhmovie
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Print candidate titles and article links, without mutating state
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import sqlite3, json
+          from pathlib import Path
+          from urllib.parse import urlsplit, urlunsplit
+          from datetime import datetime, timezone, timedelta
+          db=Path('.cloud_state/data/SceneFinder/scene_finder.db')
+          if not db.exists():
+              print('PHOTOSHOOT_DB_MISSING=true')
+              raise SystemExit(2)
+          con=sqlite3.connect(f'file:{db.resolve()}?mode=ro', uri=True)
+          con.row_factory=sqlite3.Row
+          tables={r['name'] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          print('DB_READ_ONLY=true')
+          print('QUEUE_TABLE_PRESENT='+str('cloud_photoshoot_auto_queue' in tables))
+          if 'cloud_photoshoot_auto_queue' not in tables or 'photoshoot_items' not in tables:
+              raise SystemExit('Required photoshoot queue tables are unavailable.')
+          def safe_url(raw):
+              try:
+                  u=urlsplit(str(raw or '').strip())
+                  if u.scheme not in ('http','https') or not u.hostname: return ''
+                  # Drop query/fragment so tracking tokens are not disclosed.
+                  return urlunsplit((u.scheme,u.netloc,u.path,'',''))
+              except Exception: return ''
+          now=datetime.now(timezone.utc)
+          rows=con.execute("""
+              SELECT q.item_id,q.status,q.attempts,q.gallery_waits,q.last_error,
+                     q.detected_at,q.updated_at,
+                     p.source_key,p.source_name,p.title,p.url,p.image_url,
+                     p.published_at,p.first_seen_at,p.gallery_images_json
+              FROM cloud_photoshoot_auto_queue q
+              JOIN photoshoot_items p ON p.id=q.item_id
+              WHERE q.status IN ('queued','waiting_gallery','retryable','blocked_quality','no_gallery','stale')
+              ORDER BY
+                CASE WHEN json_valid(p.gallery_images_json)
+                     THEN json_array_length(p.gallery_images_json) ELSE 0 END DESC,
+                julianday(q.detected_at) DESC,q.item_id DESC
+              LIMIT 16
+          """).fetchall()
+          print('PENDING_OR_REJECTED_COUNT='+str(len(rows)))
+          for rank,r in enumerate(rows,1):
+              try:
+                  gallery=json.loads(r['gallery_images_json'] or '[]')
+                  if not isinstance(gallery,list): gallery=[]
+              except Exception: gallery=[]
+              gallery_meta=[]
+              for g in gallery[:8]:
+                  if isinstance(g,dict):
+                      gallery_meta.append({
+                        'url':safe_url(g.get('url')),
+                        'type':str(g.get('type') or '')[:20],
+                        'alt':str(g.get('alt') or '')[:180]
+                      })
+              print('PHOTOSHOOT_ITEM='+json.dumps({
+                'rank':rank,
+                'item_id':r['item_id'],
+                'status':r['status'],
+                'attempts':r['attempts'],
+                'gallery_waits':r['gallery_waits'],
+                'source_key':r['source_key'],
+                'source':r['source_name'],
+                'title':str(r['title'] or '')[:220],
+                'article_url':safe_url(r['url']),
+                'published_at':r['published_at'],
+                'first_seen_at':r['first_seen_at'],
+                'hero_image':safe_url(r['image_url']),
+                'gallery_count':len(gallery),
+                'gallery_preview':gallery_meta,
+                'last_error':str(r['last_error'] or '')[:240],
+                'detected_at':r['detected_at']
+              },ensure_ascii=False,sort_keys=True))
+          con.close()
+          print('READ_ONLY_INSPECTION_COMPLETE=true')
+          PY
