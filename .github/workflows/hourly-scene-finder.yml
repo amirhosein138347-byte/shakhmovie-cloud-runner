@@ -175,6 +175,29 @@ jobs:
           python .github/scripts/patch_cloud_runner_storylurk.py
           python .github/scripts/patch_cloud_runner_channel_quality.py
           python .github/scripts/patch_publisher_channel_ready.py
+          python - <<'PY'
+          from pathlib import Path
+          path = Path(".github/scripts/test_cloud_social_storylurk.py")
+          source = path.read_text(encoding="utf-8")
+          old_lines = (
+              "    # Rotation wraps to fill the batch: eight not-yet-scanned profiles first,\n"
+              "    # followed by twelve already-scanned profiles before the next cycle.\n"
+              "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\n"
+              "    assert [row[\"handle\"] for row in second[:8]] == expected_handles[20:]\n"
+              "    assert [row[\"handle\"] for row in second[8:]] == expected_handles[:12]\n"
+          )
+          new_lines = (
+              "    # Rotation wraps to fill the batch: nine not-yet-scanned profiles first,\n"
+              "    # followed by eleven already-scanned profiles before the next cycle.\n"
+              "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\n"
+              "    assert [row[\"handle\"] for row in second[:9]] == expected_handles[20:]\n"
+              "    assert [row[\"handle\"] for row in second[9:]] == expected_handles[:11]\n"
+          )
+          if source.count(old_lines) != 1:
+              raise SystemExit("Expected one outdated 28-source rotation test block; refusing a silent no-op.")
+          path.write_text(source.replace(old_lines, new_lines, 1), encoding="utf-8")
+          print("Source-rotation test now reflects 29 enabled sources and a 20-source batch.")
+          PY
 
       - name: Compile patched Runtime and test current production policies
         if: steps.runtime.outputs.present == 'true'
