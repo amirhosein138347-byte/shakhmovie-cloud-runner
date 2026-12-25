@@ -1,10 +1,9 @@
 name: Public runner smoke test
 
-'on':
+on:
   push:
-    branches: [main]
-    paths:
-      - '.github/workflows/runner-smoke-test.yml'
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
