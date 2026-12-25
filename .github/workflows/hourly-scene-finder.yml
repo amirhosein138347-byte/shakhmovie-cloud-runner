@@ -250,6 +250,100 @@ jobs:
           set -e
           (cd "$SOURCE_DIR" && python .github/scripts/parse_scene_finder_log.py "$RUNNER_TEMP/scene-finder.log" "$cycle_status")
 
+      - name: Emit safe Scene Finder cycle diagnostics
+        if: always() && steps.runtime.outputs.present == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/scene-finder.log"
+          if [[ ! -s "$log" ]]; then
+            echo "safe_diagnostic.log_present=false"
+            exit 0
+          fi
+          python - "$log" <<'PY'
+          import json
+          import sys
+          from collections import Counter
+
+          allowed = {
+              "social_source_scan_complete", "social_source_scan_warning",
+              "social_source_scan_failed", "instagram_source_result",
+              "instagram_post_rejected_quality", "source_scan_complete",
+              "dialogue_scan_complete", "dialogue_scan_failed",
+              "candidate_pool_prepared", "candidate_media_quality_passed",
+              "candidate_skipped_media_quality", "dry_run_candidate",
+              "rewrite_failed", "publish_failed", "delivery_unknown",
+              "published", "archive_publish_success", "run_finished",
+              "slot_already_processed", "daily_platform_quotas_applied",
+              "daily_platform_quota_selection", "daily_global_cap_reached",
+          }
+          fields = {
+              "social_source_scan_complete": (
+                  "sources_scanned", "sources_ok", "sources_failed",
+                  "new_items", "duplicates", "reused_pending_items",
+              ),
+              "instagram_source_result": (
+                  "handle", "ok", "posts_returned", "fresh_media_posts",
+                  "editorially_rejected_posts",
+              ),
+              "source_scan_complete": (
+                  "sources_scanned", "sources_ok", "sources_failed",
+                  "new_items", "duplicates",
+              ),
+              "dialogue_scan_complete": (
+                  "sources_scanned", "new_items", "duplicates",
+              ),
+              "candidate_pool_prepared": (
+                  "candidate_count", "available_candidates", "items_count",
+              ),
+              "daily_platform_quota_selection": (
+                  "selection_reason", "selected_platform", "tehran_day_total",
+              ),
+              "published": (
+                  "item_id", "source_handle", "platform", "message_id", "delivery_mode",
+              ),
+              "archive_publish_success": (
+                  "item_id", "message_id", "delivery_mode",
+              ),
+              "run_finished": (
+                  "status", "sent", "published", "skipped", "failed",
+                  "duration_seconds",
+              ),
+          }
+          counts = Counter()
+          summaries = []
+          parsed = 0
+          with open(sys.argv[1], encoding="utf-8", errors="replace") as stream:
+              for raw in stream:
+                  line = raw.strip()
+                  if line.startswith("cloud_platform_quota "):
+                      line = line[len("cloud_platform_quota "):]
+                  try:
+                      row = json.loads(line)
+                  except Exception:
+                      continue
+                  if not isinstance(row, dict):
+                      continue
+                  parsed += 1
+                  event = str(row.get("event") or "")
+                  if event not in allowed:
+                      continue
+                  counts[event] += 1
+                  selected = {"event": event}
+                  for key in fields.get(event, ()):
+                      value = row.get(key)
+                      if isinstance(value, (str, int, float, bool)) and len(str(value)) <= 80:
+                          selected[key] = value
+                  if len(selected) > 1:
+                      summaries.append(selected)
+
+          print(f"safe_structured_events_parsed={parsed}")
+          for event, count in sorted(counts.items()):
+              print(f"safe_event_count.{event}={count}")
+          for row in summaries[-20:]:
+              print("safe_event=" + json.dumps(row, ensure_ascii=False, sort_keys=True))
+          PY
+
       - name: Persist private database state
         if: always() && steps.runtime.outputs.present == 'true'
         shell: bash
