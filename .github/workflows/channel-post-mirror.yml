@@ -16,10 +16,10 @@ name: ShakhMovies channel to admin-group mirror
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: scene-finder-shared-state
+  group: channel-post-mirror-state
   queue: max
   cancel-in-progress: false
 
@@ -33,15 +33,24 @@ jobs:
         with:
           repository: amirhosein138347-byte/shakhmovie
           ref: main
-          token: \${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
           path: source
+          persist-credentials: true
+
+      - name: Checkout public runner for non-sensitive cursor state
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: amirhosein138347-byte/shakhmovie-cloud-runner
+          ref: main
+          token: ${{ github.token }}
+          path: runner
           persist-credentials: true
 
       - name: Check out mirror script and Telegram configuration
         shell: bash
         env:
-          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -euo pipefail
           test -s source/.github/scripts/channel_to_archive_mirror.py
@@ -54,18 +63,18 @@ jobs:
         working-directory: source
         shell: bash
         env:
-          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
-          MIRROR_MODE: \${{ github.event_name == 'push' && 'baseline' || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run') }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MIRROR_MODE: ${{ github.event_name == 'push' && 'baseline' || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run') }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
             --mode "$MIRROR_MODE" \
-            --state .github/state/channel_mirror_state.json
+            --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist cursor and at-most-once send reservation before copying
         if: always()
-        working-directory: source
+        working-directory: runner
         shell: bash
         run: |
           set -euo pipefail
@@ -88,17 +97,17 @@ jobs:
         working-directory: source
         shell: bash
         env:
-          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
             --mode send \
-            --state .github/state/channel_mirror_state.json
+            --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist successful mirror cursor
         if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live))
-        working-directory: source
+        working-directory: runner
         shell: bash
         run: |
           set -euo pipefail
@@ -127,9 +136,9 @@ jobs:
             echo '- Destination: configured admin archive group'
             echo '- Copy method: Telegram copyMessages (media albums kept together)'
             echo '- Main channel publishing: not performed'
-            if [ "\${{ github.event_name }}" = 'push' ]; then
+            if [ "${{ github.event_name }}" = 'push' ]; then
               echo '- Initial run: baseline only; no historical messages copied'
-            elif [ "\${{ github.event_name }}" = 'schedule' ]; then
+            elif [ "${{ github.event_name }}" = 'schedule' ]; then
               echo '- Mode: scheduled incremental mirror'
             else
               echo '- Mode: manual preflight / requested live run'
