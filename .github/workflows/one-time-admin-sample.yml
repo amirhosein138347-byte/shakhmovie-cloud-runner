@@ -236,3 +236,66 @@ jobs:
               git push origin HEAD:main
             fi
           fi
+
+  diagnostic:
+    if: contains(github.event.head_commit.message, 'ADMIN_SAMPLE_STATUS_CHECK_20261225')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private database state
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          fetch-depth: 1
+
+      - name: Read last delivery state without media or captions
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sqlite3
+          from pathlib import Path
+
+          db = Path(".cloud_state/data/SceneFinder/scene_finder.db")
+          if not db.is_file():
+              print("diagnostic_status=db_not_found")
+              raise SystemExit(0)
+
+          con = sqlite3.connect(db)
+          con.row_factory = sqlite3.Row
+          tables = {
+              row["name"] for row in con.execute(
+                  "SELECT name FROM sqlite_master WHERE type='table'"
+              )
+          }
+          if "cloud_hourly_slots" in tables:
+              rows = con.execute(
+                  """SELECT slot,status,item_id,created_at,updated_at
+                     FROM cloud_hourly_slots
+                     ORDER BY COALESCE(NULLIF(updated_at,''),created_at) DESC
+                     LIMIT 8"""
+              ).fetchall()
+              for row in rows:
+                  print("delivery_slot=" + json.dumps(dict(row), ensure_ascii=False, sort_keys=True))
+          if "publication_drafts" in tables:
+              cols = {
+                  row["name"] for row in con.execute("PRAGMA table_info(publication_drafts)")
+              }
+              fields = [name for name in ("item_id","status","updated_at","delivery_mode") if name in cols]
+              if fields:
+                  rows = con.execute(
+                      "SELECT " + ",".join(fields) + " FROM publication_drafts "
+                      "ORDER BY updated_at DESC LIMIT 8"
+                  ).fetchall()
+                  for row in rows:
+                      print("draft_state=" + json.dumps(dict(row), ensure_ascii=False, sort_keys=True))
+          if "cloud_social_sources" in tables:
+              row = con.execute(
+                  "SELECT handle,enabled FROM cloud_social_sources WHERE handle='uto.times'"
+              ).fetchone()
+              print("uto_times_source=" + json.dumps(dict(row) if row else None, sort_keys=True))
+          con.close()
+          PY
