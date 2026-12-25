@@ -1,6 +1,6 @@
 name: ShakhMovies full regression validation
 
-# Last full regression rerun: stable selector IDs verified.
+# Last full regression rerun: scorer-boundary test separated from full backlog ranking.
 
 'on':
   push:
