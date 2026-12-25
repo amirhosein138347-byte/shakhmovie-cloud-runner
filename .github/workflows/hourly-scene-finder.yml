@@ -1,16 +1,10 @@
 name: ShakhMovies hourly content engine
 
 'on':
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/hourly-scene-finder.yml'
-  schedule:
-    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Run safely without publishing'
+        description: 'Manual validation only; publishing is paused during channel mirror migration'
         required: false
         type: boolean
         default: true
