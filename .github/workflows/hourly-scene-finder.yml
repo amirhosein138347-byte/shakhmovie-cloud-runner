@@ -226,6 +226,16 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
+          import py_compile
+          cloud_path = Path("cloud_runner.py")
+          cloud_source = cloud_path.read_text(encoding="utf-8")
+          old_push = 'subprocess.run(["git", "push"], cwd=ROOT, capture_output=True, text=True)'
+          new_push = 'subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=ROOT, capture_output=True, text=True)'
+          if cloud_source.count(old_push) != 1:
+              raise SystemExit("Expected one bare Git push in _commit_state; refusing a silent no-op.")
+          cloud_path.write_text(cloud_source.replace(old_push, new_push, 1), encoding="utf-8")
+          py_compile.compile(str(cloud_path), doraise=True)
+          print("Scene Finder state persistence now pushes explicitly to origin HEAD:main.")
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
@@ -239,8 +249,14 @@ jobs:
               "        try:",
               "            return _sf_original_commit_state(*args, **kwargs)",
               "        except Exception as exc:",
+              "            _sf_error_text = str(exc)",
+              "            _sf_stage = 'unknown'",
+              "            if 'دریافت آخرین وضعیت مخزن GitHub ناموفق بود' in _sf_error_text: _sf_stage = 'git_fetch'",
+              "            elif 'تعارض در ادغام وضعیت ابری با مخزن GitHub' in _sf_error_text: _sf_stage = 'git_rebase'",
+              "            elif 'ذخیره وضعیت ابری در مخزن خصوصی GitHub ناموفق شد' in _sf_error_text: _sf_stage = 'git_push'",
+              "            print('safe_commit_state_failure_stage=' + _sf_stage, flush=True)",
               "            import re as _sf_re",
-              "            _sf_message = str(exc)[:500]",
+              "            _sf_message = _sf_error_text[:500]",
               "            _sf_message = _sf_re.sub(r'https?://[^ ]+', '[URL]', _sf_message)",
               "            _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
               "            _sf_message = _sf_re.sub(r'/(home|tmp|github)/[^ ]+', '[PATH]', _sf_message)",
@@ -418,6 +434,13 @@ jobs:
                   terminal_message = (match.group(2) or "")[:500].casefold()
                   break
           print("safe_terminal_exception_type=" + (terminal_type or "not_found"))
+          for line in reversed(log_lines):
+              marker = "safe_commit_state_failure_stage="
+              if marker in line:
+                  stage = line.split(marker, 1)[1].strip()
+                  if stage in {"git_fetch", "git_rebase", "git_push", "unknown"}:
+                      print("safe_commit_state_failure_stage=" + stage)
+                  break
           category = "UNCLASSIFIED"
           categories = [
               ("DATABASE_STATE", r"sqlite|database|no such table|no such column|database is locked|integrity"),
