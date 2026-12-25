@@ -1,5 +1,5 @@
 name: ShakhMovies channel to admin-group mirror
-# Revision 6: single authorized catch-up test for channel message 20948; cursor returns to normal after copy.
+# Revision 7: read public channel preview and upload media to the admin group; no source-channel bot membership.
 
 'on':
   push:
@@ -59,6 +59,13 @@ jobs:
           test -n "$TELEGRAM_CHAT_ID"
           echo "Mirror worker and both Telegram settings are present; values are not displayed."
 
+      - name: Compile public-preview mirror worker before any Telegram send
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile .github/scripts/channel_to_archive_mirror.py
+
       - name: Initialize cursor, prepare new posts, or run safe preflight
         id: prepare
         working-directory: source
@@ -93,7 +100,7 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Copy newly published channel posts to the admin group
+      - name: Re-upload new public channel posts and media to the admin group
         if: github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)
         working-directory: source
         shell: bash
@@ -106,7 +113,7 @@ jobs:
             --mode send \
             --state ../runner/.github/state/channel_mirror_state.json
 
-      - name: Persist successful mirror cursor
+      - name: Persist cursor after successful admin-group re-upload
         if: always() && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live))
         working-directory: runner
         shell: bash
@@ -135,7 +142,7 @@ jobs:
             echo
             echo '- Source: @shakhmovies'
             echo '- Destination: configured admin archive group'
-            echo '- Copy method: Telegram copyMessages (media albums kept together)'
+            echo '- Transfer method: public preview read + media download + Telegram sendPhoto/sendVideo/sendMediaGroup (albums grouped)'
             echo '- Main channel publishing: not performed'
             if [ "${{ github.event_name }}" = 'push' ]; then
               echo '- Mode: incremental mirror smoke test after workflow update; only posts newer than the saved cursor are eligible'
