@@ -2,14 +2,7 @@ name: ShakhMovies channel to admin-group mirror
 # Revision 8: case-insensitive public preview parser; authorized one-off upload test is restricted to post 20948.
 
 'on':
-  # Mirror new public-channel posts into the private admin group every 15 minutes.
-  schedule:
-    - cron: '*/15 * * * *'
-  # Changes to this workflow trigger a safe, non-sending preflight.
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/channel-post-mirror.yml'
+  # Disabled: public-channel posts must not be relayed into the admin group.
   workflow_dispatch:
     inputs:
       live:
@@ -75,7 +68,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MIRROR_MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run' }}
+          MIRROR_MODE: ${{ 'dry-run' }}
         run: |
           set -euo pipefail
           python .github/scripts/channel_to_archive_mirror.py \
@@ -88,7 +81,7 @@ jobs:
         working-directory: runner
         shell: bash
         env:
-          MIRROR_LIVE_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'true' || 'false' }}
+          MIRROR_LIVE_RUN: 'false'
         run: |
           set -euo pipefail
           if [[ "$MIRROR_LIVE_RUN" == "true" ]]; then
@@ -129,7 +122,7 @@ jobs:
           fi
 
       - name: Re-upload new public channel posts and media to the admin group
-        if: (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live)) && steps.reservation.outputs.reserved_now == 'true'
+        if: false
         working-directory: source
         shell: bash
         env:
@@ -143,7 +136,7 @@ jobs:
             --state ../runner/.github/state/channel_mirror_state.json
 
       - name: Persist cursor after successful admin-group re-upload
-        if: always() && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.live))
+        if: always() && false
         working-directory: runner
         shell: bash
         run: |
@@ -173,5 +166,5 @@ jobs:
             echo '- Destination: configured admin archive group'
             echo '- Transfer method: public preview read + media download + Telegram sendPhoto/sendVideo/sendMediaGroup (albums grouped)'
             echo '- Main channel publishing: not performed'
-            echo '- Mode: live mirror on workflow updates and every 15 minutes; manual runs remain dry-run unless explicitly approved'
+            echo '- Mode: disabled; public-channel-to-admin-group transfer is prohibited'
           } >> "$GITHUB_STEP_SUMMARY"
