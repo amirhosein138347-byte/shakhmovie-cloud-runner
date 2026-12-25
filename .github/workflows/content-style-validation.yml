@@ -125,6 +125,7 @@ jobs:
             echo "- Freshness and engagement thresholds: tested"
             echo "- Persian-only caption readiness and fixed channel footer: tested"
             echo "- Last-mile Telegram and photoshoot send guards: applied"
+            echo "- No test messages or posts were sent"
             echo "- Betting, off-topic and generic promotion rejection: tested"
             echo "- Public media ingestion and album preservation: tested"
             echo "- Existing daily quota and mix regression: tested"
