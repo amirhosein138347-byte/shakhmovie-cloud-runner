@@ -19,10 +19,21 @@
       4428
     ]
   },
-  "pending_batch": null,
+  "pending_batch": {
+    "first_source_message_id": 20950,
+    "last_source_message_id": 20951,
+    "prepared_at": "2026-12-25T22:32:05+00:00",
+    "reservation_run_id": "51857902411",
+    "reservation_started_at": "2026-12-25T22:32:06+00:00",
+    "source_message_ids": [
+      20950,
+      20951
+    ],
+    "uncertain": true
+  },
   "schema_version": 1,
   "source_chat_id": -1001131038525,
   "source_username": "shakhmovies",
   "target_chat_fingerprint": "28dbd39a8d72976f52a72adf6d31e946d2878e95adb3a36d420ec41bff2a00f5",
-  "updated_at": "2026-12-25T21:20:35+00:00"
+  "updated_at": "2026-12-25T22:32:05+00:00"
 }
