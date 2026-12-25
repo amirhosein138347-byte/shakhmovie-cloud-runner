@@ -1,6 +1,10 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hourly-scene-finder.yml'
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -114,6 +118,24 @@ jobs:
           python -m pip install --disable-pip-version-check pytest "playwright==1.66.1"
           python -m playwright install chromium --with-deps
 
+      - name: Refresh regression fixture for retired Instagram source
+        if: steps.runtime.outputs.present == 'true'
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("tests/test_cloud_social_v1_2_17.py")
+          source = path.read_text(encoding="utf-8")
+          old = '"source_handle": "lugal.i"'
+          new = '"source_handle": "cinemaafarsi"'
+          if old not in source:
+              raise SystemExit("Expected stale retired-source fixture was not found; refusing a silent no-op.")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Regression fixture now uses an active Instagram source.")
+          PY
+
       - name: Compile and test the unmodified Runtime baseline
         if: steps.runtime.outputs.present == 'true'
         working-directory: source
@@ -173,8 +195,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SF_AUTO_POST_ENABLED: 'true'
-          SF_FORCE_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          SF_DRY_RUN_SLOT_SUFFIX: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && format('-manual-dryrun-{0}', github.run_number) || '' }}
+          SF_FORCE_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          SF_DRY_RUN_SLOT_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && format('-manual-dryrun-{0}', github.run_number) || (github.event_name == 'push' && format('-workflow-verify-{0}', github.run_number)) || '' }}
           SF_SCAN_SOURCES_PER_RUN: '20'
           SF_POSTS_PER_SOURCE: '25'
           SF_MEDIA_QUALITY_CHECK_LIMIT: '160'
