@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   sample:
-    if: contains(github.event.head_commit.message, 'ONE_OFF_ADMIN_SAMPLE_20261225')
+    if: contains(github.event.head_commit.message, 'ONE_OFF_ADMIN_SAMPLE_20261225') || contains(github.event.head_commit.message, 'ONE_OFF_ADMIN_SAMPLE_RETRY_20261225')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -144,7 +144,13 @@ jobs:
           if ! python - <<'PY' > "$RUNNER_TEMP/admin-sample-private.log" 2>&1
           import json
           import runpy
+          import sys
+          from pathlib import Path
           import publisher
+
+          # Match direct execution of run_cloud_cycle_daily30.py so its
+          # same-directory helper imports (including Telegram retry guard) resolve.
+          sys.path.insert(0, str(Path(".github/scripts").resolve()))
 
           attempts = {"count": 0}
           original_send = publisher.send_to_archive_group
@@ -156,20 +162,39 @@ jobs:
               return original_send(*args, **kwargs)
 
           publisher.send_to_archive_group = send_at_most_one_sample
-          runner = runpy.run_path(
-              ".github/scripts/run_cloud_cycle_daily30.py",
-              run_name="scenefinder_one_off_admin_sample",
-          )
-          result = runner["main"]()
-          print(json.dumps({
-              "event": "one_off_admin_sample_guard",
-              "send_attempts": attempts["count"],
-              "cycle_result": int(result or 0),
-          }, sort_keys=True))
-          if int(result or 0) != 0:
-              raise SystemExit("Scene Finder returned a non-zero result.")
+          try:
+              runner = runpy.run_path(
+                  ".github/scripts/run_cloud_cycle_daily30.py",
+                  run_name="scenefinder_one_off_admin_sample",
+              )
+              result = runner["main"]()
+              if int(result or 0) != 0:
+                  raise RuntimeError("Scene Finder returned a non-zero result.")
+          except Exception as exc:
+              print(json.dumps({
+                  "event": "one_off_admin_sample_exception",
+                  "error_type": type(exc).__name__,
+              }, sort_keys=True))
+              raise
+          finally:
+              print(json.dumps({
+                  "event": "one_off_admin_sample_guard",
+                  "send_attempts": attempts["count"],
+              }, sort_keys=True))
           PY
           then
+            python - "$RUNNER_TEMP/admin-sample-private.log" <<'PY'
+          import json, sys
+          for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+              try:
+                  row = json.loads(line)
+              except Exception:
+                  continue
+              if row.get("event") == "one_off_admin_sample_exception":
+                  print("sample_cycle_exception_type=" + str(row.get("error_type") or "unknown"))
+              if row.get("event") == "one_off_admin_sample_guard":
+                  print("sample_send_attempts=" + str(row.get("send_attempts") or 0))
+          PY
             echo "::error::The one-off sample cycle failed. Private diagnostics were not exposed."
             exit 1
           fi
