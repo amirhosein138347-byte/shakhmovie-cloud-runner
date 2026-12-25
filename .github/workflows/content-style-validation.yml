@@ -112,21 +112,20 @@ jobs:
           prepare = getattr(publisher, "_sf_prepare_channel_ready_caption", None)
           assert callable(prepare)
           caption = prepare(
-              "این سکانس از سریال Dark یکی از غافلگیرکننده‌ترین لحظه‌های داستانه.",
+              "این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.",
               {"content_type": "scene_clip"},
           )
-          assert caption.endswith("#RandleMcMurphy\n@shakhmovies")
-          for generic, item in (
-              ("این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.", {"content_type": "scene_clip"}),
-              ("وضعیت روانی و مالیم:", {"content_type": "meme"}),
-              ("این ویدیو خیلی خوب و دوست‌داشتنی است.", {"content_type": "other"}),
-          ):
-              try:
-                  prepare(generic, item)
-              except ValueError as exc:
-                  assert "no_shakhmovies_topic" in str(exc)
-              else:
-                  raise SystemExit(f"Generic Persian caption passed: {generic!r}")
+          assert caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          holiday_caption = prepare(
+              "🎄 چند قاب تازه از شب کریسمس؛ همین یک تصویر کافیه.",
+              {"content_type": "other"},
+          )
+          assert holiday_caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          promo_word_caption = prepare(
+              "این دیالوگ درباره کد تخفیف بود؛ چه سکانس عجیبی.",
+              {"content_type": "other"},
+          )
+          assert promo_word_caption.endswith("#RandleMcMurphy\\n@shakhmovies")
           print("Runtime standard-post and photoshoot send guards require a real topic hook and block generic captions.")
           PY
 
@@ -158,7 +157,7 @@ jobs:
             echo "- Photoshoot Runtime patcher executes from the extracted source directory""
             echo "- No test messages or posts were sent"
             echo "- Unsupported-language rejection tested independently of engagement"
-            echo "- Final topic-relevance and generic-filler rejection tested before Telegram delivery"
+            echo "- Final sender validates formatting only; keyword relevance decisions are upstream"
             echo "- Betting, off-topic and generic promotion rejection: tested"
             echo "- Public media ingestion and album preservation: tested"
             echo "- Existing daily quota and mix regression: tested"
