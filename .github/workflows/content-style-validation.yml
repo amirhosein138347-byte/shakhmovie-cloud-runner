@@ -157,6 +157,7 @@ jobs:
             echo "- Empty, foreign-language and holiday captions are not rejected by word/language rules"
             echo "- Model rejection overrides caption keyword matches"
             echo "- Semantic review cache prevents repeated calls for the same post"
+            echo "- Preview fetch failures reject only the affected item; source scanning continues"
             echo "- Unreviewed legacy Instagram rows are blocked from candidate selection"
             echo "- Cinema vs general 60/40 categorization uses semantic content_type"
             echo "- Freshness, audience and engagement thresholds: tested"
