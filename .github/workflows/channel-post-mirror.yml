@@ -1,0 +1,137 @@
+name: ShakhMovies channel to admin-group mirror
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/channel-post-mirror.yml'
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      live:
+        description: 'Copy newly published channel posts to the admin group'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scene-finder-shared-state
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  mirror-channel-posts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout private ShakhMovies source and mirror cursor
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: amirhosein138347-byte/shakhmovie
+          ref: main
+          token: \${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          persist-credentials: true
+
+      - name: Check out mirror script and Telegram configuration
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          test -s source/.github/scripts/channel_to_archive_mirror.py
+          test -n "$TELEGRAM_BOT_TOKEN"
+          test -n "$TELEGRAM_CHAT_ID"
+          echo "Mirror worker and both Telegram settings are present; values are not displayed."
+
+      - name: Initialize cursor, prepare new posts, or run safe preflight
+        id: prepare
+        working-directory: source
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
+          MIRROR_MODE: \${{ github.event_name == 'push' && 'baseline' || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) && 'prepare' || 'dry-run') }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/channel_to_archive_mirror.py \
+            --mode "$MIRROR_MODE" \
+            --state .github/state/channel_mirror_state.json
+
+      - name: Persist cursor and at-most-once send reservation before copying
+        if: always()
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .github/state/channel_mirror_state.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m 'Persist ShakhMovies channel mirror cursor'
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo '::error::Mirror cursor rebase conflict; refusing to send without durable deduplication state.'
+              exit 1
+            fi
+            git push origin HEAD:main
+          fi
+
+      - name: Copy newly published channel posts to the admin group
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)
+        working-directory: source
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/channel_to_archive_mirror.py \
+            --mode send \
+            --state .github/state/channel_mirror_state.json
+
+      - name: Persist successful mirror cursor
+        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live))
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .github/state/channel_mirror_state.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m 'Advance ShakhMovies channel mirror cursor after Telegram copy'
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo '::error::Final mirror-state rebase conflict; pending batch remains quarantined.'
+              exit 1
+            fi
+            git push origin HEAD:main
+          fi
+
+      - name: Summarize channel mirror result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## ShakhMovies channel → admin-group mirror'
+            echo
+            echo '- Source: @shakhmovies'
+            echo '- Destination: configured admin archive group'
+            echo '- Copy method: Telegram copyMessages (media albums kept together)'
+            echo '- Main channel publishing: not performed'
+            if [ "\${{ github.event_name }}" = 'push' ]; then
+              echo '- Initial run: baseline only; no historical messages copied'
+            elif [ "\${{ github.event_name }}" = 'schedule' ]; then
+              echo '- Mode: scheduled incremental mirror'
+            else
+              echo '- Mode: manual preflight / requested live run'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
