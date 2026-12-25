@@ -107,8 +107,8 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python -m compileall -q .github/scripts/auto_publish_photoshoots.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/test_publisher_channel_ready.py .github/scripts/patch_telegram_readonly_retry.py .github/scripts/test_telegram_readonly_retry.py .github/scripts/audit_photoshoot_state.py photoshoot_radar.py publisher.py source_bank.py media_quality.py
-          python -m pytest -q .github/scripts/test_publisher_channel_ready.py
+          python -m compileall -q .github/scripts/auto_publish_photoshoots.py .github/scripts/parse_photoshoot_log.py .github/scripts/test_parse_photoshoot_log.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/test_publisher_channel_ready.py .github/scripts/patch_telegram_readonly_retry.py .github/scripts/test_telegram_readonly_retry.py .github/scripts/audit_photoshoot_state.py photoshoot_radar.py publisher.py source_bank.py media_quality.py
+          python -m pytest -q .github/scripts/test_publisher_channel_ready.py .github/scripts/test_parse_photoshoot_log.py
           python .github/scripts/auto_publish_photoshoots.py --self-test
 
       - name: Run photoshoot scan and delivery
@@ -131,50 +131,7 @@ jobs:
           (cd "$SOURCE_DIR" && python .github/scripts/auto_publish_photoshoots.py) > "$RUNNER_TEMP/photoshoot.log" 2>&1
           publisher_status=$?
           set -e
-          python - "$RUNNER_TEMP/photoshoot.log" "$publisher_status" <<'PY'
-          import json, re, sys
-          from collections import Counter
-          counts = Counter()
-          allowed = {
-              "article_scoped_gallery_parser", "gallery_provenance_cutover",
-              "source_failure_backoff_installed", "source_health_summary",
-              "scan_complete", "dry_run_candidate", "dry_run_validation_passed",
-              "dry_run_validation_failed", "dry_run_validation_skipped",
-              "published", "already_sent", "waiting_gallery", "delivery_unknown",
-              "publish_failed", "skipped", "run_finished", "fatal_error"
-          }
-          finished = []
-          fatal_messages = []
-          for raw in open(sys.argv[1], encoding="utf-8", errors="replace"):
-              line = raw.strip()
-              # emit() prefixes every structured event with this stream label.
-              if line.startswith("photoshoot_auto "):
-                  line = line[len("photoshoot_auto "):]
-              try:
-                  row = json.loads(line)
-              except Exception:
-                  continue
-              event = row.get("event")
-              if event in allowed:
-                  counts[event] += 1
-              if event == "run_finished":
-                  finished.append(str(row.get("status", "completed")))
-              if event == "fatal_error":
-                  message = str(row.get("error") or "unknown error")
-                  message = re.sub(r"https?://\S+", "[url]", message)
-                  message = re.sub(r"(?i)(access_token|token|sessionid|authorization)=([^&\s]+)", r"\1=[redacted]", message)
-                  fatal_messages.append(message[:240])
-          for name in sorted(counts):
-              print(f"event_count.{name}={counts[name]}")
-          for message in fatal_messages[-2:]:
-              print("fatal_error_sanitized=" + message)
-          publisher_status = int(sys.argv[2])
-          if publisher_status != 0:
-              raise SystemExit(f"Photoshoot publisher exited with status {publisher_status}; see sanitized fatal diagnostic above.")
-          if not finished:
-              raise SystemExit("Missing run_finished event after parsing photoshoot_auto-prefixed JSON lines.")
-          print("run_finished_status=" + ",".join(finished[-3:]))
-          PY
+          (cd "$SOURCE_DIR" && python .github/scripts/parse_photoshoot_log.py "$RUNNER_TEMP/photoshoot.log" "$publisher_status")
 
       - name: Persist photoshoot queue and delivery state
         if: always() && steps.runtime.outputs.present == 'true'
