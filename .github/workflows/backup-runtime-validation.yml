@@ -1,0 +1,116 @@
+name: ShakhMovies backup runtime validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shakhmovies-backup-runtime-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SOURCE_REPO: amirhosein138347-byte/shakhmovie
+      RUNTIME_TAG: scene-finder-cloud-v1.2.17
+      RUNTIME_ASSET: Scene_Finder_Cloud_Runtime_v1.2.17.zip
+      RUNTIME_DIR: ${{ runner.temp }}/shakhmovies-runtime
+
+    steps:
+      - name: Check that the read-only source token is configured
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::error::Missing Actions secret SF_PRIVATE_REPO_TOKEN."
+            exit 1
+          fi
+          echo "Read-only source token is present."
+
+      - name: Download private runtime release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNTIME_DIR"
+          gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET" --dir "$RUNTIME_DIR"
+          gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET.sha256" --dir "$RUNTIME_DIR"
+
+      - name: Verify release digest, checksum, ZIP, and version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          zip_path="$RUNTIME_DIR/$RUNTIME_ASSET"
+          expected="$(awk 'NR == 1 {print $1}' "$zip_path.sha256")"
+          actual="$(sha256sum "$zip_path" | awk '{print $1}')"
+          release_digest="$(gh api "repos/$SOURCE_REPO/releases/tags/$RUNTIME_TAG" --jq ".assets[] | select(.name == \"$RUNTIME_ASSET\") | .digest")"
+
+          test -n "$expected"
+          test -n "$release_digest"
+          test "$actual" = "$expected"
+          test "$release_digest" = "sha256:$actual"
+
+          unzip -tq "$zip_path" >/dev/null
+          mkdir -p "$RUNTIME_DIR/unpacked"
+          unzip -oq "$zip_path" -d "$RUNTIME_DIR/unpacked"
+          marker="$RUNTIME_DIR/unpacked/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt"
+          test -f "$marker"
+          version="$(tr -d '\r\n' < "$marker")"
+          test "$version" = "1.2.17"
+
+          echo "Runtime v$version passed package integrity checks."
+          echo "- Runtime: v$version" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -r "$RUNTIME_DIR/unpacked/requirements.txt"
+          python -m pip install --disable-pip-version-check pytest
+
+      - name: Compile runtime and run regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNTIME_DIR/unpacked"
+          python -m compileall -q app_paths.py cloud_runner.py publisher.py source_bank.py public_telegram.py media_quality.py cloud_social.py
+          python -m pytest -q \
+            tests/test_cloud_runner.py \
+            test_media_quality.py \
+            test_public_telegram.py \
+            tests/test_pending_candidate_queue.py \
+            tests/test_content_and_retry_v1_2_12.py \
+            tests/test_preflight_and_failure_ledger_v1_2_13.py \
+            tests/test_cinema_bias_and_diversity_v1_2_14.py \
+            tests/test_cinema_priority_and_duplicates_v1_2_15.py \
+            tests/test_daily_mix_and_30min_slots_v1_2_16.py \
+            tests/test_cloud_social_v1_2_17.py
+
+      - name: Record successful validation
+        shell: bash
+        run: |
+          {
+            echo "## ShakhMovies runtime validation passed"
+            echo
+            echo "- Runtime: v1.2.17"
+            echo "- SHA-256 and GitHub release digest: matched"
+            echo "- ZIP integrity: passed"
+            echo "- Python compilation: passed"
+            echo "- Regression suite: passed"
+            echo "- Live publishing: not run"
+          } >> "$GITHUB_STEP_SUMMARY"
