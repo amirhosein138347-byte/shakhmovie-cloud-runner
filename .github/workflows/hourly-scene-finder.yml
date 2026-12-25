@@ -210,6 +210,7 @@ jobs:
             .github/scripts/test_publisher_channel_ready.py \
             .github/scripts/test_daily_platform_quota.py \
             .github/scripts/test_parse_scene_finder_log.py \
+            .github/scripts/test_telegram_duplicate_marker.py \
             .github/scripts/test_telegram_readonly_retry.py
 
       - name: Audit Telegram sources and enforce retired-source controls
