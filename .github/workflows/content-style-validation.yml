@@ -1,0 +1,112 @@
+name: ShakhMovies content-style validation
+
+'on':
+  push:
+    paths:
+      - .github/workflows/content-style-validation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-content-style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      SOURCE_REPO: amirhosein138347-byte/shakhmovie
+      SOURCE_DIR: ${{ github.workspace }}/source
+      RUNTIME_TAG: scene-finder-cloud-v1.2.17
+      RUNTIME_ASSET: Scene_Finder_Cloud_Runtime_v1.2.17.zip
+
+    steps:
+      - name: Check private-source token
+        shell: bash
+        env:
+          SF_PRIVATE_REPO_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${SF_PRIVATE_REPO_TOKEN:-}" || {
+            echo "::error::Missing SF_PRIVATE_REPO_TOKEN."
+            exit 1
+          }
+          echo "Private-source token is configured."
+
+      - name: Checkout private source and content policy
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          fetch-depth: 5
+          persist-credentials: false
+
+      - name: Download and verify private Runtime
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sf-content-runtime"
+          gh release download "$RUNTIME_TAG" \
+            --repo "$SOURCE_REPO" \
+            --pattern "$RUNTIME_ASSET" \
+            --dir "$RUNNER_TEMP/sf-content-runtime"
+          gh release download "$RUNTIME_TAG" \
+            --repo "$SOURCE_REPO" \
+            --pattern "$RUNTIME_ASSET.sha256" \
+            --dir "$RUNNER_TEMP/sf-content-runtime"
+          cd "$RUNNER_TEMP/sf-content-runtime"
+          expected="$(awk 'NR == 1 {print $1; exit}' "$RUNTIME_ASSET.sha256")"
+          [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]]
+          printf '%s  %s\n' "$expected" "$RUNTIME_ASSET" | sha256sum -c -
+          unzip -tq "$RUNTIME_ASSET" >/dev/null
+          unzip -oq "$RUNTIME_ASSET" -d "$SOURCE_DIR"
+          test "$(tr -d '\r\n' < "$SOURCE_DIR/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")" = "1.2.17"
+          echo "Private Runtime v1.2.17 integrity verified."
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -r "$SOURCE_DIR/requirements.txt"
+          python -m pip install --disable-pip-version-check pytest "playwright==1.66.1"
+
+      - name: Apply the same safe runtime adapters as production
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .github/scripts/patch_cloud_runner_manual_review.py
+          python .github/scripts/patch_cloud_runner_storylurk.py
+
+      - name: Compile and run content-fit regression tests
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q cloud_social_storylurk.py .github/scripts/test_cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py
+          python -m pytest -q \
+            .github/scripts/test_cloud_social_storylurk.py \
+            .github/scripts/test_daily_mix_and_30min_slots_v1_2_16.py \
+            .github/scripts/test_daily_platform_quota.py
+
+      - name: Record safe result
+        shell: bash
+        run: |
+          {
+            echo "## ShakhMovies content-style validation passed"
+            echo
+            echo "- Persian-first source rotation: tested"
+            echo "- Cinema vs general 60/40 categorization: tested"
+            echo "- Betting, off-topic and generic promotion rejection: tested"
+            echo "- Public media ingestion and album preservation: tested"
+            echo "- Existing daily quota and mix regression: tested"
+            echo "- Telegram publishing: not invoked"
+          } >> "$GITHUB_STEP_SUMMARY"
