@@ -386,7 +386,7 @@ jobs:
           terminal_message = ""
           for line in reversed(log_lines):
               candidate = line.strip()
-              match = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::\\s*(.*))?$", candidate)
+              match = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception))(?::\s*(.*))?$", candidate)
               if match:
                   terminal_type = match.group(1).split(".")[-1]
                   terminal_message = (match.group(2) or "")[:500].casefold()
@@ -406,7 +406,7 @@ jobs:
                   category = label
                   break
           print("safe_exception_category=" + category)
-          code_match = re.search(r"\\b(400|401|403|404|408|409|413|422|429|500|502|503|504)\\b", terminal_message)
+          code_match = re.search(r"\b(400|401|403|404|408|409|413|422|429|500|502|503|504)\b", terminal_message)
           print("safe_exception_http_code=" + (code_match.group(1) if code_match else "none"))
           print("safe_traceback_frame_count=" + str(sum(1 for line in log_lines if line.lstrip().startswith('File "') )))
 
