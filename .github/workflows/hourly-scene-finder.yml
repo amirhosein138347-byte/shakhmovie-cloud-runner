@@ -229,7 +229,7 @@ jobs:
           import py_compile
           cloud_path = Path("cloud_runner.py")
           cloud_source = cloud_path.read_text(encoding="utf-8")
-          old_block = "\\n".join([
+          old_block = "\n".join([
               '    fetch_proc = subprocess.run(["git", "fetch", "origin", "main"], cwd=ROOT, capture_output=True, text=True)',
               '    if fetch_proc.returncode:',
               '        raise RuntimeError("دریافت آخرین وضعیت مخزن GitHub ناموفق بود؛ ذخیره وضعیت و انتشار متوقف شد.")',
@@ -242,7 +242,7 @@ jobs:
               '        raise RuntimeError("ذخیره وضعیت ابری در مخزن خصوصی GitHub ناموفق شد؛ برای جلوگیری از ارسال بدون ثبت قفل، انتشار متوقف شد.")',
               '    return True',
           ])
-          new_block = "\\n".join([
+          new_block = "\n".join([
               '    # Cloud workflow overlays modify tracked Runtime files. Stash them around rebase.',
               '    dirty_proc = subprocess.run(["git", "diff", "--quiet"], cwd=ROOT, capture_output=True, text=True)',
               '    if dirty_proc.returncode not in (0, 1):',
