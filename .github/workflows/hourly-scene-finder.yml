@@ -230,21 +230,23 @@ jobs:
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
-          new = '''    try:
-              cycle_result = cloud_runner.main()
-          except Exception as exc:
-              import re as _sf_re
-              _sf_message = str(exc)[:500]
-              _sf_message = _sf_re.sub(r"https?://[^ ]+", "[URL]", _sf_message)
-              _sf_message = _sf_re.sub(r"[0-9]{5,15}:[A-Za-z0-9_-]{20,}", "[TOKEN]", _sf_message)
-              _sf_message = _sf_re.sub(r"/(home|tmp|github)/[^ ]+", "[PATH]", _sf_message)
-              _sf_message = _sf_re.sub(r"[^A-Za-z0-9 _.,:;(){}=-]", "?", _sf_message)
-              print("safe_cloud_runner_exception_type=" + type(exc).__name__, flush=True)
-              print("safe_cloud_runner_exception_message=" + _sf_message, flush=True)
-              raise
-          safe_code = int(cycle_result or 0)
-          print("safe_cloud_runner_return_code=" + str(safe_code), flush=True)
-          return safe_code'''
+          new = "\\n".join([
+              "    try:",
+              "        cycle_result = cloud_runner.main()",
+              "    except Exception as exc:",
+              "        import re as _sf_re",
+              "        _sf_message = str(exc)[:500]",
+              "        _sf_message = _sf_re.sub(r'https?://[^ ]+', '[URL]', _sf_message)",
+              "        _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
+              "        _sf_message = _sf_re.sub(r'/(home|tmp|github)/[^ ]+', '[PATH]', _sf_message)",
+              "        _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=-]', '?', _sf_message)",
+              "        print('safe_cloud_runner_exception_type=' + type(exc).__name__, flush=True)",
+              "        print('safe_cloud_runner_exception_message=' + _sf_message, flush=True)",
+              "        raise",
+              "    safe_code = int(cycle_result or 0)",
+              "    print('safe_cloud_runner_return_code=' + str(safe_code), flush=True)",
+              "    return safe_code",
+          ])
           if source.count(old) != 1:
               raise SystemExit("Expected one cloud_runner.main return statement; refusing to patch an unexpected Runtime.")
           path.write_text(source.replace(old, new, 1), encoding="utf-8")
