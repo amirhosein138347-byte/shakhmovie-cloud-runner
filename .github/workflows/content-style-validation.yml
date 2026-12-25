@@ -100,33 +100,36 @@ jobs:
           python .github/scripts/patch_cloud_runner_channel_quality.py
           python .github/scripts/patch_publisher_channel_ready.py
 
-      - name: Verify real Runtime send boundaries without sending
+      - name: Verify Runtime semantic review and final formatting boundary without sending
         working-directory: source
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
           import publisher
+          import cloud_social_storylurk
           assert callable(publisher.send_to_archive_group)
           assert callable(publisher.send_photoshoot_to_archive_group)
+          assert cloud_social_storylurk.EDITORIAL_REVIEW_VERSION == "shakhmovies-semantic-review-v1"
+          assert callable(cloud_social_storylurk._semantic_editorial_review)
           prepare = getattr(publisher, "_sf_prepare_channel_ready_caption", None)
           assert callable(prepare)
           caption = prepare(
               "این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.",
               {"content_type": "scene_clip"},
           )
-          assert caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          assert caption.endswith("#RandleMcMurphy\n@shakhmovies")
           holiday_caption = prepare(
               "🎄 چند قاب تازه از شب کریسمس؛ همین یک تصویر کافیه.",
               {"content_type": "other"},
           )
-          assert holiday_caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          assert holiday_caption.endswith("#RandleMcMurphy\n@shakhmovies")
           promo_word_caption = prepare(
               "این دیالوگ درباره کد تخفیف بود؛ چه سکانس عجیبی.",
               {"content_type": "other"},
           )
-          assert promo_word_caption.endswith("#RandleMcMurphy\\n@shakhmovies")
-          print("Runtime standard-post and photoshoot send guards require a real topic hook and block generic captions.")
+          assert promo_word_caption.endswith("#RandleMcMurphy\n@shakhmovies")
+          print("Runtime has semantic media review upstream and a formatting-only final send guard.")
           PY
 
       - name: Compile and run content-fit regression tests
@@ -145,21 +148,20 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## ShakhMovies content-style validation passed"
+            echo "## ShakhMovies semantic editorial validation passed"
             echo
             echo "- Persian-first source rotation: tested"
             echo "- Collector syntax check: passed"
-            echo "- Social classifier taxonomy: passed"
-            echo "- Cinema vs general 60/40 categorization: tested"
-            echo "- Freshness and engagement thresholds: tested"
-            echo "- Persian-only caption readiness and fixed channel footer: tested"
-            echo "- Last-mile Telegram and photoshoot send guards: applied
-            echo "- Photoshoot Runtime patcher executes from the extracted source directory""
-            echo "- No test messages or posts were sent"
-            echo "- Unsupported-language rejection tested independently of engagement"
-            echo "- Final sender validates formatting only; keyword relevance decisions are upstream"
-            echo "- Betting, off-topic and generic promotion rejection: tested"
+            echo "- Gemini visual/semantic editorial decision: tested with mocked model responses"
+            echo "- Empty, foreign-language and holiday captions are not rejected by word/language rules"
+            echo "- Model rejection overrides caption keyword matches"
+            echo "- Semantic review cache prevents repeated calls for the same post"
+            echo "- Unreviewed legacy Instagram rows are blocked from candidate selection"
+            echo "- Cinema vs general 60/40 categorization uses semantic content_type"
+            echo "- Freshness, audience and engagement thresholds: tested"
+            echo "- Final standard-post and photoshoot sender checks formatting and footer only"
+            echo "- Betting/promotional/off-topic rejection is semantic, not keyword-based"
             echo "- Public media ingestion and album preservation: tested"
-            echo "- Existing daily quota and mix regression: tested"
+            echo "- No test messages or posts were sent"
             echo "- Telegram publishing: not invoked"
           } >> "$GITHUB_STEP_SUMMARY"
