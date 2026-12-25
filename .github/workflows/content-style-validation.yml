@@ -62,7 +62,19 @@ jobs:
           [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]]
           printf '%s  %s\n' "$expected" "$RUNTIME_ASSET" | sha256sum -c -
           unzip -tq "$RUNTIME_ASSET" >/dev/null
+          # Keep the latest editorial policy and patchers from private main;
+          # the pinned Runtime ZIP predates today's channel-readiness fixes.
+          backup="$RUNNER_TEMP/current-editorial-policy"
+          mkdir -p "$backup/.github/scripts"
+          cp "$SOURCE_DIR/cloud_social_storylurk.py" "$backup/"
+          for file in patch_cloud_runner_storylurk.py test_cloud_social_storylurk.py patch_cloud_runner_channel_quality.py patch_publisher_channel_ready.py test_publisher_channel_ready.py; do
+            cp "$SOURCE_DIR/.github/scripts/$file" "$backup/.github/scripts/"
+          done
           unzip -oq "$RUNTIME_ASSET" -d "$SOURCE_DIR"
+          cp "$backup/cloud_social_storylurk.py" "$SOURCE_DIR/"
+          for file in patch_cloud_runner_storylurk.py test_cloud_social_storylurk.py patch_cloud_runner_channel_quality.py patch_publisher_channel_ready.py test_publisher_channel_ready.py; do
+            cp "$backup/.github/scripts/$file" "$SOURCE_DIR/.github/scripts/"
+          done
           test "$(tr -d '\r\n' < "$SOURCE_DIR/SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")" = "1.2.17"
           echo "Private Runtime v1.2.17 integrity verified."
 
@@ -85,15 +97,18 @@ jobs:
           set -euo pipefail
           python .github/scripts/patch_cloud_runner_manual_review.py
           python .github/scripts/patch_cloud_runner_storylurk.py
+          python .github/scripts/patch_cloud_runner_channel_quality.py
+          python .github/scripts/patch_publisher_channel_ready.py
 
       - name: Compile and run content-fit regression tests
         working-directory: source
         shell: bash
         run: |
           set -euo pipefail
-          python -m compileall -q cloud_social_storylurk.py .github/scripts/test_cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py
+          python -m compileall -q cloud_social_storylurk.py publisher.py cloud_runner.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/test_cloud_social_storylurk.py .github/scripts/test_publisher_channel_ready.py .github/scripts/run_cloud_cycle_daily30.py
           python -m pytest -q \
             .github/scripts/test_cloud_social_storylurk.py \
+            .github/scripts/test_publisher_channel_ready.py \
             .github/scripts/test_daily_mix_and_30min_slots_v1_2_16.py \
             .github/scripts/test_daily_platform_quota.py
 
@@ -107,6 +122,9 @@ jobs:
             echo "- Collector syntax check: passed"
             echo "- Social classifier taxonomy: passed"
             echo "- Cinema vs general 60/40 categorization: tested"
+            echo "- Freshness and engagement thresholds: tested"
+            echo "- Persian-only caption readiness and fixed channel footer: tested"
+            echo "- Last-mile Telegram and photoshoot send guards: applied"
             echo "- Betting, off-topic and generic promotion rejection: tested"
             echo "- Public media ingestion and album preservation: tested"
             echo "- Existing daily quota and mix regression: tested"
