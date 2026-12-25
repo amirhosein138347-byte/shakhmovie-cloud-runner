@@ -1,0 +1,26 @@
+name: Public runner smoke test
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/runner-smoke-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm standard public runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Public GitHub-hosted runner started."
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          python --version
+          echo "No private repository, secrets, or publishing actions are used."
