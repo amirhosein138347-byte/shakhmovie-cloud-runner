@@ -1,5 +1,7 @@
 name: ShakhMovies full regression validation
 
+# Last full regression rerun: fixes for batch rotation, stable IDs, and fatal diagnostics.
+
 'on':
   push:
     paths:
