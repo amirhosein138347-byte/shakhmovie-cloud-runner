@@ -190,44 +190,11 @@ jobs:
             echo "::error::Scheduled production run unexpectedly entered dry-run mode."
             exit 1
           fi
-          if ! (cd "$SOURCE_DIR" && python .github/scripts/run_cloud_cycle_daily30.py) > "$RUNNER_TEMP/scene-finder.log" 2>&1; then
-            echo "::error::Scene Finder cycle failed. Private diagnostic output was not exposed in this public repository's logs."
-            exit 1
-          fi
-          python - "$RUNNER_TEMP/scene-finder.log" <<'PY'
-          import json, sys
-          from collections import Counter
-          events = Counter()
-          finished = []
-          allowed = {
-              "social_source_scan_complete", "social_source_scan_warning",
-              "social_source_scan_failed", "instagram_post_rejected_quality",
-              "instagram_post_semantic_approved", "instagram_post_semantic_rejected",
-              "instagram_post_semantic_unavailable",
-              "source_scan_complete", "dialogue_scan_complete", "dialogue_scan_failed",
-              "candidate_pool_prepared", "candidate_media_quality_passed",
-              "candidate_skipped_media_quality", "dry_run_candidate",
-              "rewrite_failed", "publish_failed", "delivery_unknown",
-              "published", "archive_publish_success", "run_finished",
-              "slot_already_processed", "daily_platform_quotas_applied",
-              "daily_platform_quota_selection"
-          }
-          for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
-              try:
-                  row = json.loads(line)
-              except Exception:
-                  continue
-              event = row.get("event")
-              if event in allowed:
-                  events[event] += 1
-              if event == "run_finished":
-                  finished.append(str(row.get("status", "unknown")))
-          for name in sorted(events):
-              print(f"event_count.{name}={events[name]}")
-          if not finished:
-              raise SystemExit("Missing run_finished event; cycle cannot be marked successful.")
-          print("run_finished_status=" + ",".join(finished[-3:]))
-          PY
+          set +e
+          (cd "$SOURCE_DIR" && python .github/scripts/run_cloud_cycle_daily30.py) > "$RUNNER_TEMP/scene-finder.log" 2>&1
+          cycle_status=$?
+          set -e
+          (cd "$SOURCE_DIR" && python .github/scripts/parse_scene_finder_log.py "$RUNNER_TEMP/scene-finder.log" "$cycle_status")
 
       - name: Persist private database state
         if: always() && steps.runtime.outputs.present == 'true'
