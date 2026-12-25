@@ -176,19 +176,14 @@ jobs:
           python -m py_compile cloud_runner.py publisher.py
           python - <<'PY'
           from pathlib import Path
-          import re
           path = Path(".github/scripts/test_cloud_social_storylurk.py")
           source = path.read_text(encoding="utf-8")
-          rotation = re.search(
-              r"expected_handles = \\[handle for handle, _ in cloud_social_storylurk\\.DEFAULT_SOURCES\\].*?"
-              r"assert len\\(second\\) == 20",
-              source,
-              flags=re.S,
+          required = (
+              "expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]",
+              'assert [row["handle"] for row in second[:15]] == expected_handles[20:]',
+              'assert [row["handle"] for row in second[15:]] == expected_handles[:5]',
           )
-          if not rotation:
-              raise SystemExit("Current Instagram source-rotation regression is missing.")
-          block = rotation.group(0)
-          if "second[:15]" not in block or "second[15:]" not in block:
+          if not all(line in source for line in required):
               raise SystemExit("Expected 35-source rotation regression (15 new + 5 wrap) is missing.")
           print("Private source/editorial patches and 35-source rotation regression are present.")
           PY
