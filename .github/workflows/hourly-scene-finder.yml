@@ -229,7 +229,7 @@ jobs:
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
-          new = "\\n".join([
+          new = "\n".join([
               "    import inspect as _sf_inspect",
               "    _sf_original_commit_state = cloud_runner._commit_state",
               "    print('SAFE_COMMIT_STATE_SOURCE_BEGIN', flush=True)",
@@ -268,7 +268,9 @@ jobs:
           if source.count(old) != 1:
               raise SystemExit("Expected one cloud_runner.main return statement; refusing to patch an unexpected Runtime.")
           path.write_text(source.replace(old, new, 1), encoding="utf-8")
-          print("Scene Finder return status instrumentation installed.")
+          import py_compile
+          py_compile.compile(str(path), doraise=True)
+          print("Scene Finder return status instrumentation installed and syntax-checked.")
           PY
       - name: Run Scene Finder cycle
         if: steps.runtime.outputs.present == 'true'
