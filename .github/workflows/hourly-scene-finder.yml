@@ -344,8 +344,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SF_AUTO_POST_ENABLED: 'true'
-          SF_FORCE_DRY_RUN: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[SF-LIVE-ADMIN-GROUP-SAMPLE-ONCE-20261226]')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-          SF_DRY_RUN_SLOT_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && format('-manual-dryrun-{0}', github.run_number) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[SF-LIVE-ADMIN-GROUP-SAMPLE-ONCE-20261226]') && format('-workflow-verify-{0}', github.run_number)) || '' }}
+          SF_FORCE_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          SF_DRY_RUN_SLOT_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && format('-manual-dryrun-{0}', github.run_number) || (github.event_name == 'push' && format('-workflow-verify-{0}', github.run_number)) || '' }}
           SF_SCAN_SOURCES_PER_RUN: '20'
           SF_POSTS_PER_SOURCE: '25'
           SF_MEDIA_QUALITY_CHECK_LIMIT: '160'
