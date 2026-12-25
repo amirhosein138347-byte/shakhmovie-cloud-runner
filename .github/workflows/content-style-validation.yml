@@ -106,11 +106,14 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
+          from pathlib import Path
           import publisher
           assert callable(publisher.send_to_archive_group)
           assert callable(publisher.send_photoshoot_to_archive_group)
           prepare = getattr(publisher, "_sf_prepare_channel_ready_caption", None)
           assert callable(prepare)
+          photoshoot_workflow = Path("../.github/workflows/photoshoot-auto-publisher.yml").read_text(encoding="utf-8")
+          assert '(cd "$SOURCE_DIR" && python .github/scripts/patch_publisher_channel_ready.py)' in photoshoot_workflow
           caption = prepare(
               "این سکانس از سریال Dark یکی از غافلگیرکننده‌ترین لحظه‌های داستانه.",
               {"content_type": "scene_clip"},
@@ -154,7 +157,8 @@ jobs:
             echo "- Cinema vs general 60/40 categorization: tested"
             echo "- Freshness and engagement thresholds: tested"
             echo "- Persian-only caption readiness and fixed channel footer: tested"
-            echo "- Last-mile Telegram and photoshoot send guards: applied"
+            echo "- Last-mile Telegram and photoshoot send guards: applied
+            echo "- Photoshoot Runtime patcher executes from the extracted source directory""
             echo "- No test messages or posts were sent"
             echo "- Unsupported-language rejection tested independently of engagement"
             echo "- Final topic-relevance and generic-filler rejection tested before Telegram delivery"
