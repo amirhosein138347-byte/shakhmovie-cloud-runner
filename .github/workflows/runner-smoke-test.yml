@@ -1,9 +1,6 @@
 name: Public runner smoke test
 
-on:
-  push:
-    branches:
-      - main
+'on':
   workflow_dispatch:
 
 permissions:
