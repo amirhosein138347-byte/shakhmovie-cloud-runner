@@ -1,0 +1,238 @@
+name: ShakhMovies one-time admin sample
+
+'on':
+  push:
+    paths:
+      - '.github/workflows/one-time-admin-sample.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scene-finder-shared-state
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: contains(github.event.head_commit.message, 'ONE_OFF_ADMIN_SAMPLE_20261225')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOURCE_REPO: amirhosein138347-byte/shakhmovie
+      SOURCE_DIR: ${{ github.workspace }}/source
+      RUNTIME_TAG: scene-finder-cloud-v1.2.17
+      RUNTIME_ASSET: Scene_Finder_Cloud_Runtime_v1.2.17.zip
+      XDG_DATA_HOME: ${{ github.workspace }}/source/.cloud_state/data
+      XDG_CONFIG_HOME: ${{ github.workspace }}/source/.cloud_state/config
+      PYTHONUNBUFFERED: '1'
+
+    steps:
+      - name: Check credentials without revealing values
+        shell: bash
+        env:
+          SF_PRIVATE_REPO_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          for name in SF_PRIVATE_REPO_TOKEN GEMINI_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required Actions secret: $name"
+              exit 1
+            fi
+          done
+          echo "All required credentials are configured."
+
+      - name: Checkout private source and persistent state
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: main
+          token: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          path: source
+          fetch-depth: 10
+          persist-credentials: true
+
+      - name: Download and verify private Runtime
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sf-runtime"
+          gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET" --dir "$RUNNER_TEMP/sf-runtime"
+          gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET.sha256" --dir "$RUNNER_TEMP/sf-runtime"
+          zip_path="$RUNNER_TEMP/sf-runtime/$RUNTIME_ASSET"
+          expected="$(awk 'NR == 1 {print $1}' "$zip_path.sha256")"
+          actual="$(sha256sum "$zip_path" | awk '{print $1}')"
+          release_digest="$(gh api "repos/$SOURCE_REPO/releases/tags/$RUNTIME_TAG" --jq ".assets[] | select(.name == \"$RUNTIME_ASSET\") | .digest")"
+          test -n "$expected" && test "$actual" = "$expected"
+          test "$release_digest" = "sha256:$actual"
+          unzip -tq "$zip_path" >/dev/null
+
+          backup="$RUNNER_TEMP/current-private-policy"
+          mkdir -p "$backup/.github"
+          cp "$SOURCE_DIR/cloud_social_storylurk.py" "$backup/"
+          cp -a "$SOURCE_DIR/.github/scripts" "$backup/.github/"
+          unzip -oq "$zip_path" -d "$SOURCE_DIR"
+          cp "$backup/cloud_social_storylurk.py" "$SOURCE_DIR/"
+          cp -a "$backup/.github/scripts/." "$SOURCE_DIR/.github/scripts/"
+          cd "$SOURCE_DIR"
+          python .github/scripts/patch_cloud_runner_manual_review.py
+          python .github/scripts/patch_cloud_runner_storylurk.py
+          python .github/scripts/patch_cloud_runner_channel_quality.py
+          python .github/scripts/patch_publisher_channel_ready.py
+          python - <<'PY'
+          from pathlib import Path
+          marker = Path("SCENEFINDER_CLOUD_RUNTIME_VERSION.txt")
+          version = marker.read_text(encoding="utf-8").strip().replace("\\n", "")
+          if version != "1.2.17":
+              raise SystemExit(f"Runtime version mismatch: {version!r}")
+          PY
+          echo "Private Runtime and latest semantic editorial policy verified."
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: source/requirements.txt
+
+      - name: Install runtime and browser dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -r "$SOURCE_DIR/requirements.txt"
+          python -m pip install --disable-pip-version-check pytest "playwright==1.66.1"
+          python -m playwright install chromium --with-deps
+
+      - name: Compile and validate the exact send pipeline
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q cloud_social_storylurk.py publisher.py cloud_runner.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_publisher_channel_ready.py
+          python -m pytest -q \
+            .github/scripts/test_cloud_social_storylurk.py \
+            .github/scripts/test_publisher_channel_ready.py \
+            .github/scripts/test_daily_mix_and_30min_slots_v1_2_16.py \
+            .github/scripts/test_daily_platform_quota.py
+
+      - name: Run one standard post cycle with a one-send guard
+        working-directory: source
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SF_AUTO_POST_ENABLED: 'true'
+          SF_FORCE_DRY_RUN: 'false'
+          SF_SCAN_SOURCES_PER_RUN: '20'
+          SF_POSTS_PER_SOURCE: '25'
+          SF_MEDIA_QUALITY_CHECK_LIMIT: '160'
+          SF_MIN_POST_SCORE: '68'
+          SF_MAX_POST_AGE_HOURS: '30'
+          SF_MAX_POSTS_PER_DAY: '30'
+          SF_MIN_INSTAGRAM_POSTS_PER_DAY: '20'
+          SF_MAX_TELEGRAM_POSTS_PER_DAY: '10'
+          SF_SOCIAL_SOURCES_ENABLED: 'true'
+          SF_MAX_SEMANTIC_REVIEWS_PER_RUN: '8'
+        run: |
+          set -euo pipefail
+          if ! python - <<'PY' > "$RUNNER_TEMP/admin-sample-private.log" 2>&1
+          import json
+          import runpy
+          import publisher
+
+          attempts = {"count": 0}
+          original_send = publisher.send_to_archive_group
+
+          def send_at_most_one_sample(*args, **kwargs):
+              if attempts["count"] >= 1:
+                  raise RuntimeError("One-off admin sample guard blocked a second send.")
+              attempts["count"] += 1
+              return original_send(*args, **kwargs)
+
+          publisher.send_to_archive_group = send_at_most_one_sample
+          runner = runpy.run_path(
+              ".github/scripts/run_cloud_cycle_daily30.py",
+              run_name="scenefinder_one_off_admin_sample",
+          )
+          result = runner["main"]()
+          print(json.dumps({
+              "event": "one_off_admin_sample_guard",
+              "send_attempts": attempts["count"],
+              "cycle_result": int(result or 0),
+          }, sort_keys=True))
+          if int(result or 0) != 0:
+              raise SystemExit("Scene Finder returned a non-zero result.")
+          PY
+          then
+            echo "::error::The one-off sample cycle failed. Private diagnostics were not exposed."
+            exit 1
+          fi
+
+          python - "$RUNNER_TEMP/admin-sample-private.log" <<'PY'
+          import json, sys
+          from collections import Counter
+
+          counts = Counter()
+          finished = []
+          send_attempts = None
+          for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+              try:
+                  row = json.loads(line)
+              except Exception:
+                  continue
+              event = row.get("event")
+              if event in {
+                  "published", "archive_publish_success", "publish_failed",
+                  "delivery_unknown", "instagram_post_semantic_approved",
+                  "instagram_post_semantic_rejected", "instagram_post_semantic_unavailable",
+                  "candidate_pool_prepared", "candidate_media_quality_passed",
+              }:
+                  counts[event] += 1
+              if event == "run_finished":
+                  finished.append(str(row.get("status", "unknown")))
+              if event == "one_off_admin_sample_guard":
+                  send_attempts = int(row.get("send_attempts") or 0)
+
+          published = counts["published"] + counts["archive_publish_success"]
+          if published > 1 or (send_attempts is not None and send_attempts > 1):
+              raise SystemExit("One-send invariant was violated.")
+          if counts["publish_failed"] or counts["delivery_unknown"]:
+              raise SystemExit("Sample send failed or its delivery state is uncertain.")
+          if published == 1:
+              print("sample_delivery_status=sent_to_configured_admin_group")
+          elif send_attempts == 0:
+              print("sample_delivery_status=no_eligible_candidate_nothing_sent")
+          else:
+              raise SystemExit("A send was attempted but no confirmed published event was recorded.")
+          print("sample_published_count=" + str(published))
+          print("sample_send_attempts=" + str(send_attempts if send_attempts is not None else "not_reported"))
+          print("semantic_approved=" + str(counts["instagram_post_semantic_approved"]))
+          print("semantic_rejected=" + str(counts["instagram_post_semantic_rejected"]))
+          print("semantic_unavailable=" + str(counts["instagram_post_semantic_unavailable"]))
+          print("run_finished_status=" + ",".join(finished[-3:]))
+          PY
+
+      - name: Persist private database state
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          db='.cloud_state/data/SceneFinder/scene_finder.db'
+          if [[ -f "$db" ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add "$db"
+            if ! git diff --cached --quiet; then
+              git commit -m 'Persist Scene Finder state after one-off admin sample [skip ci]'
+              git fetch origin main
+              git rebase origin/main
+              git push origin HEAD:main
+            fi
+          fi
