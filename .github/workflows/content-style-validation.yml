@@ -157,6 +157,7 @@ jobs:
             echo "- Empty, foreign-language and holiday captions are not rejected by word/language rules"
             echo "- Model rejection overrides caption keyword matches"
             echo "- Small video clips are reviewed as native video; oversized/unavailable videos explicitly fall back to still previews"
+            echo "- A video without a usable thumbnail is attempted only once per scan"
             echo "- Semantic review cache prevents repeated calls for the same post"
             echo "- Preview fetch failures reject only the affected item; source scanning continues"
             echo "- Unavailable Gemini/model initialization fails closed without aborting the source batch"
