@@ -408,7 +408,18 @@ jobs:
           print("safe_exception_category=" + category)
           code_match = re.search(r"\b(400|401|403|404|408|409|413|422|429|500|502|503|504)\b", terminal_message)
           print("safe_exception_http_code=" + (code_match.group(1) if code_match else "none"))
-          print("safe_traceback_frame_count=" + str(sum(1 for line in log_lines if line.lstrip().startswith('File "') )))
+          frame_matches = []
+          for trace_line in log_lines:
+              frame_match = re.search(r'File "([^"]+)", line (\d+), in ([A-Za-z0-9_.<>]+)', trace_line)
+              if frame_match:
+                  frame_matches.append({
+                      "file": Path(frame_match.group(1)).name,
+                      "line": int(frame_match.group(2)),
+                      "function": frame_match.group(3),
+                  })
+          print("safe_traceback_frame_count=" + str(len(frame_matches)))
+          for frame in frame_matches[-6:]:
+              print("safe_traceback_frame=" + json.dumps(frame, sort_keys=True))
 
           # Summarize local delivery-state tables without captions, URLs or media metadata.
           db_path = Path(os.environ.get("XDG_DATA_HOME", "")) / "SceneFinder" / "scene_finder.db"
