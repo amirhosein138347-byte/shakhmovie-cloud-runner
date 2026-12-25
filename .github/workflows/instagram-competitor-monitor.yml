@@ -1,6 +1,8 @@
 name: ShakhMovies Instagram competitor monitor
 
 'on':
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
