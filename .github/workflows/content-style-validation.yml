@@ -112,20 +112,22 @@ jobs:
           prepare = getattr(publisher, "_sf_prepare_channel_ready_caption", None)
           assert callable(prepare)
           caption = prepare(
-              "این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.",
+              "این سکانس از سریال Dark یکی از غافلگیرکننده‌ترین لحظه‌های داستانه.",
               {"content_type": "scene_clip"},
           )
           assert caption.endswith("#RandleMcMurphy\n@shakhmovies")
-          try:
-              prepare(
-                  "این ویدیو خیلی خوب و دوست‌داشتنی است.",
-                  {"content_type": "other"},
-              )
-          except ValueError as exc:
-              assert "no_shakhmovies_topic" in str(exc)
-          else:
-              raise SystemExit("Generic Persian caption passed without ShakhMovies relevance.")
-          print("Runtime standard-post and photoshoot send guards are installed and block generic captions.")
+          for generic, item in (
+              ("این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.", {"content_type": "scene_clip"}),
+              ("وضعیت روانی و مالیم:", {"content_type": "meme"}),
+              ("این ویدیو خیلی خوب و دوست‌داشتنی است.", {"content_type": "other"}),
+          ):
+              try:
+                  prepare(generic, item)
+              except ValueError as exc:
+                  assert "no_shakhmovies_topic" in str(exc)
+              else:
+                  raise SystemExit(f"Generic Persian caption passed: {generic!r}")
+          print("Runtime standard-post and photoshoot send guards require a real topic hook and block generic captions.")
           PY
 
       - name: Compile and run content-fit regression tests
@@ -155,7 +157,7 @@ jobs:
             echo "- Last-mile Telegram and photoshoot send guards: applied"
             echo "- No test messages or posts were sent"
             echo "- Unsupported-language rejection tested independently of engagement"
-            echo "- Final topic-relevance rejection tested before Telegram delivery"
+            echo "- Final topic-relevance and generic-filler rejection tested before Telegram delivery"
             echo "- Betting, off-topic and generic promotion rejection: tested"
             echo "- Public media ingestion and album preservation: tested"
             echo "- Existing daily quota and mix regression: tested"
