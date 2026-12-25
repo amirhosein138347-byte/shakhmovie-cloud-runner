@@ -128,44 +128,21 @@ jobs:
           from pathlib import Path
           path = Path("tests/test_cloud_social_v1_2_17.py")
           source = path.read_text(encoding="utf-8")
-          new_lines = (
-              "    # Rotation wraps to fill the batch: thirteen not-yet-scanned profiles first,\\n"
-              "    # followed by seven already-scanned profiles before the next cycle.\\n"
-              "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\\n"
-              "    assert [row[\\\"handle\\\"] for row in second[:13]] == expected_handles[20:]\\n"
-              "    assert [row[\\\"handle\\\"] for row in second[13:]] == expected_handles[:7]\\n"
-          )
-          legacy_blocks = [
-              (
-                  "    # Rotation wraps to fill the batch: eight not-yet-scanned profiles first,\\n"
-                  "    # followed by twelve already-scanned profiles before the next cycle.\\n"
-                  "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[:8]] == expected_handles[20:]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[8:]] == expected_handles[:12]\\n"
-              ),
-              (
-                  "    # Rotation wraps to fill the batch: nine not-yet-scanned profiles first,\\n"
-                  "    # followed by eleven already-scanned profiles before the next cycle.\\n"
-                  "    expected_handles = [handle for handle, _ in cloud_social_storylark.DEFAULT_SOURCES]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[:9]] == expected_handles[20:]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[9:]] == expected_handles[:11]\\n"
-              ),
-              (
-                  "    # Rotation wraps to fill the batch: ten not-yet-scanned profiles first,\\n"
-                  "    # followed by ten already-scanned profiles before the next cycle.\\n"
-                  "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[:10]] == expected_handles[20:]\\n"
-                  "    assert [row[\\\"handle\\\"] for row in second[10:]] == expected_handles[:10]\\n"
-              ),
-          ]
-          if source.count(new_lines) == 1:
-              print("Source-rotation test already reflects 33 enabled sources and a 20-source batch.")
-          else:
-              matches = [block for block in legacy_blocks if source.count(block) == 1]
-              if len(matches) != 1:
-                  raise SystemExit("Expected one recognized 28/29/30-source rotation test block; refusing a silent no-op.")
-              path.write_text(source.replace(matches[0], new_lines, 1), encoding="utf-8")
-          print("Source-rotation test now reflects 33 enabled sources and a 20-source batch.")
+          function_name = "def test_candidate_selector_includes_instagram_items_in_normal_quality_gate"
+          start = source.find(function_name)
+          if start < 0:
+              raise SystemExit("Expected candidate-selector regression test was not found.")
+          next_function = source.find("\\ndef ", start + len(function_name))
+          end = next_function if next_function >= 0 else len(source)
+          block = source[start:end]
+          old = '"source_handle": "lugal.i"'
+          new = '"source_handle": "cinemaafarsi"'
+          if block.count(old) != 1:
+              raise SystemExit("Expected exactly one retired-source fixture in candidate-selector test.")
+          block = block.replace(old, new, 1)
+          source = source[:start] + block + source[end:]
+          path.write_text(source, encoding="utf-8")
+          print("Candidate-selector regression fixture now uses an active Instagram source; persistence fixture remains unchanged.")
           PY
 
       - name: Compile patched Runtime and test current production policies
@@ -597,6 +574,6 @@ jobs:
         run: |
           {
             echo '## Instagram source policy'
-            echo '- No editorial, semantic, engagement, follower-count, freshness, or candidate-score filters for: @uto.times, @liter_aturalife, @roxpart, @movie_facts_farsi, @dare.makhfie.tofigh, @rulex.movie, @mahditheater, @high_movies.'
+            echo '- No editorial, semantic, engagement, follower-count, freshness, or candidate-score filters for: @uto.times, @liter_aturalife, @roxpart, @movie_facts_farsi, @dare.makhfie.tofigh, @rulex.movie, @mahditheater, @high_movies, @cinema_crazyy, @filmreview.far, @cinelunae, @ibemovie.'
             echo '- Duplicate prevention, supported-media integrity, Telegram delivery safety, half-hour slot locking, and the 30-post Tehran-day cap remain active.'
           } >> "$GITHUB_STEP_SUMMARY"
