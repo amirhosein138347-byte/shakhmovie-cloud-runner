@@ -148,8 +148,16 @@ jobs:
             git add "$db"
             if ! git diff --cached --quiet; then
               git commit -m 'Persist Scene Finder photoshoot state from public runner [skip ci]'
+              overlay_stashed=false
+              if ! git diff --quiet; then
+                git stash push --quiet -m 'Scene Finder photoshoot Runtime overlay'
+                overlay_stashed=true
+              fi
               git fetch origin main
               git rebase origin/main
               git push origin HEAD:main
+              if [[ "$overlay_stashed" == "true" ]]; then
+                git stash pop --quiet
+              fi
             fi
           fi
