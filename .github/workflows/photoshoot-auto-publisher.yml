@@ -1,12 +1,10 @@
 name: ShakhMovies immediate photoshoot publisher
 
 'on':
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Scan and validate without sending to Telegram'
+        description: 'Run safely without publishing'
         required: false
         type: boolean
         default: true
