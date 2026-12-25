@@ -62,3 +62,5 @@ jobs:
                       print(f"{p.relative_to(root)}:{i + 1}: {line.strip()[:240]}")
           print("REFERENCES_END")
           PY
+
+# Trigger an isolated read-only inspection after workflow registration.
