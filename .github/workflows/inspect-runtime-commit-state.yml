@@ -1,0 +1,64 @@
+name: Inspect Scene Finder state persistence source
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-runtime-commit-state.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout public runner
+        uses: actions/checkout@v7.0.1
+
+      - name: Download and inspect private runtime source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+          SOURCE_REPO: amirhosein138347-byte/shakhmovie
+          RUNTIME_TAG: scene-finder-cloud-v1.2.17
+          RUNTIME_ASSET: Scene_Finder_Cloud_Runtime_v1.2.17.zip
+        run: |
+          set -euo pipefail
+          test -n "${GH_TOKEN:-}" || { echo "::error::Missing private runtime token"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/runtime"
+          gh release download "$RUNTIME_TAG" --repo "$SOURCE_REPO" --pattern "$RUNTIME_ASSET" --dir "$RUNNER_TEMP/runtime"
+          unzip -oq "$RUNNER_TEMP/runtime/$RUNTIME_ASSET" -d "$RUNNER_TEMP/runtime/unpacked"
+          python - "$RUNNER_TEMP/runtime/unpacked" <<'PY'
+          import ast
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          matches = list(root.rglob("cloud_runner.py"))
+          if not matches:
+              raise SystemExit("cloud_runner.py not found in verified runtime archive")
+          path = matches[0]
+          source = path.read_text(encoding="utf-8")
+          tree = ast.parse(source, filename=str(path))
+          nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "_commit_state"]
+          if len(nodes) != 1:
+              raise SystemExit(f"Expected exactly one _commit_state definition, found {len(nodes)}")
+          node = nodes[0]
+          lines = source.splitlines()
+          print("RUNTIME_FILE=" + path.name)
+          print("COMMIT_STATE_SOURCE_BEGIN")
+          print("\n".join(f"{i + 1}: {lines[i]}" for i in range(node.lineno - 1, node.end_lineno)))
+          print("COMMIT_STATE_SOURCE_END")
+          print("REFERENCES_BEGIN")
+          for p in root.rglob("*.py"):
+              try:
+                  file_lines = p.read_text(encoding="utf-8").splitlines()
+              except Exception:
+                  continue
+              for i, line in enumerate(file_lines):
+                  if "_commit_state" in line and p != path:
+                      print(f"{p.relative_to(root)}:{i + 1}: {line.strip()[:240]}")
+          print("REFERENCES_END")
+          PY
