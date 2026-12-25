@@ -1,23 +1,23 @@
 {
   "baseline_created_at": "2026-12-25T19:57:29+00:00",
   "initialized": true,
+  "last_rejected_batch": {
+    "first_source_message_id": 20948,
+    "last_source_message_id": 20948,
+    "reason_code": "TELEGRAM_copyMessages_HTTP_400",
+    "rejected_at": "2026-12-25T20:13:47+00:00",
+    "source_count": 1
+  },
   "last_source_message_id": 20947,
   "one_off_test": {
     "authorized_for_single_admin_group_copy": true,
     "created_at": "2026-12-25T20:13:18.621Z",
     "source_message_id": 20948
   },
-  "pending_batch": {
-    "first_source_message_id": 20948,
-    "last_source_message_id": 20948,
-    "prepared_at": "2026-12-25T20:13:44+00:00",
-    "source_message_ids": [
-      20948
-    ]
-  },
+  "pending_batch": null,
   "schema_version": 1,
   "source_chat_id": -1001131038525,
   "source_username": "shakhmovies",
   "target_chat_fingerprint": "28dbd39a8d72976f52a72adf6d31e946d2878e95adb3a36d420ec41bff2a00f5",
-  "updated_at": "2026-12-25T20:13:44+00:00"
+  "updated_at": "2026-12-25T20:13:47+00:00"
 }
