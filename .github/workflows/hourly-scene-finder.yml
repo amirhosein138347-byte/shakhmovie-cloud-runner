@@ -180,23 +180,26 @@ jobs:
           path = Path(".github/scripts/test_cloud_social_storylurk.py")
           source = path.read_text(encoding="utf-8")
           old_lines = (
-              "    # Rotation wraps to fill the batch: eight not-yet-scanned profiles first,\n"
-              "    # followed by twelve already-scanned profiles before the next cycle.\n"
+              "    # Rotation wraps to fill the batch: ten not-yet-scanned profiles first,\n"
+              "    # followed by ten already-scanned profiles before the next cycle.\n"
               "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\n"
-              "    assert [row[\"handle\"] for row in second[:8]] == expected_handles[20:]\n"
-              "    assert [row[\"handle\"] for row in second[8:]] == expected_handles[:12]\n"
+              "    assert [row[\"handle\"] for row in second[:10]] == expected_handles[20:]\n"
+              "    assert [row[\"handle\"] for row in second[10:]] == expected_handles[:10]\n"
           )
           new_lines = (
-              "    # Rotation wraps to fill the batch: nine not-yet-scanned profiles first,\n"
-              "    # followed by eleven already-scanned profiles before the next cycle.\n"
+              "    # Rotation wraps to fill the batch: ten not-yet-scanned profiles first,\n"
+              "    # followed by ten already-scanned profiles before the next cycle.\n"
               "    expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]\n"
-              "    assert [row[\"handle\"] for row in second[:9]] == expected_handles[20:]\n"
-              "    assert [row[\"handle\"] for row in second[9:]] == expected_handles[:11]\n"
+              "    assert [row[\"handle\"] for row in second[:10]] == expected_handles[20:]\n"
+              "    assert [row[\"handle\"] for row in second[10:]] == expected_handles[:10]\n"
           )
-          if source.count(old_lines) != 1:
-              raise SystemExit("Expected one outdated 28-source rotation test block; refusing a silent no-op.")
-          path.write_text(source.replace(old_lines, new_lines, 1), encoding="utf-8")
-          print("Source-rotation test now reflects 29 enabled sources and a 20-source batch.")
+          if source.count(new_lines) == 1:
+              print("Source-rotation test already reflects 30 enabled sources and a 20-source batch.")
+          elif source.count(old_lines) == 1:
+              path.write_text(source.replace(old_lines, new_lines, 1), encoding="utf-8")
+          else:
+              raise SystemExit("Expected one recognized source-rotation test block; refusing a silent no-op.")
+          print("Source-rotation test now reflects 30 enabled sources and a 20-source batch.")
           PY
 
       - name: Compile patched Runtime and test current production policies
