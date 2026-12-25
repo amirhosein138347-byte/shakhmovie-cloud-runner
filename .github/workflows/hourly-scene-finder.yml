@@ -466,7 +466,7 @@ jobs:
                               ).fetchall()
                               for item_id, status, created_at, updated_at in recent_slots:
                                   print("safe_recent_slot=" + json.dumps({
-                                      "item_id": int(item_id),
+                                      "item_id": int(item_id) if item_id is not None and str(item_id).isdigit() else None,
                                       "status": str(status),
                                       "created_at": str(created_at or ""),
                                       "updated_at": str(updated_at or ""),
