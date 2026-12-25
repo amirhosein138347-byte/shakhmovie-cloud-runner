@@ -20,7 +20,8 @@ permissions:
 
 concurrency:
   group: scene-finder-shared-state
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  queue: max
+  cancel-in-progress: false
 
 jobs:
   scene-finder:
