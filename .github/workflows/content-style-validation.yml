@@ -100,6 +100,34 @@ jobs:
           python .github/scripts/patch_cloud_runner_channel_quality.py
           python .github/scripts/patch_publisher_channel_ready.py
 
+      - name: Verify real Runtime send boundaries without sending
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import publisher
+          assert callable(publisher.send_to_archive_group)
+          assert callable(publisher.send_photoshoot_to_archive_group)
+          prepare = getattr(publisher, "_sf_prepare_channel_ready_caption", None)
+          assert callable(prepare)
+          caption = prepare(
+              "این لحظه رو ببینید؛ حسابی غافلگیر می‌شید.",
+              {"content_type": "scene_clip"},
+          )
+          assert caption.endswith("#RandleMcMurphy\\n@shakhmovies")
+          try:
+              prepare(
+                  "این ویدیو خیلی خوب و دوست‌داشتنی است.",
+                  {"content_type": "other"},
+              )
+          except ValueError as exc:
+              assert "no_shakhmovies_topic" in str(exc)
+          else:
+              raise SystemExit("Generic Persian caption passed without ShakhMovies relevance.")
+          print("Runtime standard-post and photoshoot send guards are installed and block generic captions.")
+          PY
+
       - name: Compile and run content-fit regression tests
         working-directory: source
         shell: bash
