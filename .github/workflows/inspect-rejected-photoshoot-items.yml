@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   inspect:
-    if: contains(github.event.head_commit.message, '[inspect-photoshoot-items-20261225]')
+    if: contains(github.event.head_commit.message, '[inspect-photoshoot-items-exact-20261225]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -59,15 +59,37 @@ jobs:
                      p.published_at,p.first_seen_at,p.gallery_images_json
               FROM cloud_photoshoot_auto_queue q
               JOIN photoshoot_items p ON p.id=q.item_id
-              WHERE q.status IN ('queued','waiting_gallery','retryable','blocked_quality','no_gallery','stale')
+              WHERE q.status IN ('queued','waiting_gallery','retryable')
               ORDER BY
                 CASE WHEN json_valid(p.gallery_images_json)
                      THEN json_array_length(p.gallery_images_json) ELSE 0 END DESC,
                 julianday(q.detected_at) DESC,q.item_id DESC
-              LIMIT 16
+              LIMIT 500
           """).fetchall()
-          print('PENDING_OR_REJECTED_COUNT='+str(len(rows)))
-          for rank,r in enumerate(rows,1):
+          def parse_date(value):
+              try:
+                  d=datetime.fromisoformat(str(value or '').replace('Z','+00:00'))
+                  return d.replace(tzinfo=timezone.utc) if d.tzinfo is None else d.astimezone(timezone.utc)
+              except Exception: return None
+          current=datetime.now(timezone.utc)
+          fresh=[]
+          excluded=[]
+          for r in rows:
+              pub=parse_date(r['published_at'])
+              first=parse_date(r['first_seen_at'])
+              ref=pub or first
+              age_hours=72 if pub else 24
+              title=str(r['title'] or '')
+              years=[int(y) for y in __import__('re').findall(r'\\b(?:19|20)\\d{2}\\b',title)]
+              if ref is None or not (current-timedelta(hours=age_hours) <= ref <= current+timedelta(minutes=10)):
+                  excluded.append((r,'outside_freshness_window'))
+                  continue
+              if any(y < current.year for y in years):
+                  excluded.append((r,'old_archive_year_in_title'))
+                  continue
+              fresh.append(r)
+          print('FRESH_PENDING_CANDIDATES='+str(len(fresh)))
+          for rank,r in enumerate(fresh[:12],1):
               try:
                   gallery=json.loads(r['gallery_images_json'] or '[]')
                   if not isinstance(gallery,list): gallery=[]
@@ -80,23 +102,35 @@ jobs:
                         'type':str(g.get('type') or '')[:20],
                         'alt':str(g.get('alt') or '')[:180]
                       })
-              print('PHOTOSHOOT_ITEM='+json.dumps({
-                'rank':rank,
-                'item_id':r['item_id'],
-                'status':r['status'],
-                'attempts':r['attempts'],
-                'gallery_waits':r['gallery_waits'],
-                'source_key':r['source_key'],
-                'source':r['source_name'],
+              print('FRESH_PHOTOSHOOT_ITEM='+json.dumps({
+                'rank':rank,'item_id':r['item_id'],'status':r['status'],
+                'attempts':r['attempts'],'gallery_waits':r['gallery_waits'],
+                'source_key':r['source_key'],'source':r['source_name'],
                 'title':str(r['title'] or '')[:220],
                 'article_url':safe_url(r['url']),
-                'published_at':r['published_at'],
-                'first_seen_at':r['first_seen_at'],
-                'hero_image':safe_url(r['image_url']),
-                'gallery_count':len(gallery),
-                'gallery_preview':gallery_meta,
-                'last_error':str(r['last_error'] or '')[:240],
+                'published_at':r['published_at'],'first_seen_at':r['first_seen_at'],
+                'hero_image':safe_url(r['image_url']),'gallery_count':len(gallery),
+                'gallery_preview':gallery_meta,'last_error':str(r['last_error'] or '')[:240],
                 'detected_at':r['detected_at']
+              },ensure_ascii=False,sort_keys=True))
+          print('RECENT_BLOCKED_QUALITY_ITEMS='+str(con.execute(
+              "SELECT COUNT(*) FROM cloud_photoshoot_auto_queue WHERE status='blocked_quality'"
+          ).fetchone()[0]))
+          blocked=con.execute("""
+              SELECT q.item_id,q.status,q.last_error,p.source_name,p.title,p.url,
+                     p.published_at,p.gallery_images_json
+              FROM cloud_photoshoot_auto_queue q JOIN photoshoot_items p ON p.id=q.item_id
+              WHERE q.status='blocked_quality'
+              ORDER BY q.updated_at DESC LIMIT 10
+          """).fetchall()
+          for r in blocked:
+              try: gallery=json.loads(r['gallery_images_json'] or '[]')
+              except Exception: gallery=[]
+              print('BLOCKED_QUALITY_ITEM='+json.dumps({
+                'item_id':r['item_id'],'source':r['source_name'],'title':r['title'],
+                'article_url':safe_url(r['url']),'published_at':r['published_at'],
+                'gallery_count':len(gallery) if isinstance(gallery,list) else 0,
+                'last_error':str(r['last_error'] or '')[:260]
               },ensure_ascii=False,sort_keys=True))
           con.close()
           print('READ_ONLY_INSPECTION_COMPLETE=true')
