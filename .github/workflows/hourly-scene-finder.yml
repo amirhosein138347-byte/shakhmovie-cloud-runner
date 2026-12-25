@@ -223,6 +223,36 @@ jobs:
         if: steps.runtime.outputs.present == 'true'
         working-directory: source
         shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path(".github/scripts/run_cloud_cycle_daily30.py")
+          source = path.read_text(encoding="utf-8")
+          old = "    return int(cloud_runner.main() or 0)"
+          new = (
+              "    try:\\n"
+              "        cycle_result = cloud_runner.main()\\n"
+              "    except Exception as exc:\\n"
+              "        import re as _sf_re\\n"
+              "        _sf_message = str(exc)[:500]\\n"
+              "        _sf_message = _sf_re.sub(r'https?://\\\\S+', '[URL]', _sf_message)\\n"
+              "        _sf_message = _sf_re.sub(r'\\\\b[0-9]{5,15}:[A-Za-z0-9_-]{20,}\\\\b', '[TOKEN]', _sf_message)\\n"
+              "        _sf_message = _sf_re.sub(r'/(?:home|tmp|github)/\\\\S+', '[PATH]', _sf_message)\\n"
+              "        _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;()\\\\[\\\\]{}=-]', '?', _sf_message)\\n"
+              "        print('safe_cloud_runner_exception_type=' + type(exc).__name__, flush=True)\\n"
+              "        print('safe_cloud_runner_exception_message=' + _sf_message, flush=True)\\n"
+              "        raise\\n"
+              "    safe_code = int(cycle_result or 0)\\n"
+              "    print('safe_cloud_runner_return_code=' + str(safe_code), flush=True)\\n"
+              "    return safe_code"
+          )
+          if source.count(old) != 1:
+              raise SystemExit("Expected one cloud_runner.main return statement; refusing to patch an unexpected Runtime.")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Scene Finder return status instrumentation installed.")
+          PY
+
       - name: Inspect state commit implementation safely
         if: steps.runtime.outputs.present == 'true'
         working-directory: source
@@ -236,30 +266,6 @@ jobs:
               for number in range(start, min(end, len(lines)) + 1):
                   print(f"{number}: {lines[number-1]}")
           PY
-
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          from pathlib import Path
-          path = Path(".github/scripts/run_cloud_cycle_daily30.py")
-          source = path.read_text(encoding="utf-8")
-          old = "    return int(cloud_runner.main() or 0)"
-          new = (
-              "    try:\n"
-              "        cycle_result = cloud_runner.main()\n"
-              "    except Exception as exc:\n"
-              "        import re as _sf_re\n        _sf_message = str(exc)[:500]\n        _sf_message = _sf_re.sub(r'https?://\\S+', '[URL]', _sf_message)\n        _sf_message = _sf_re.sub(r'\\b[0-9]{5,15}:[A-Za-z0-9_-]{20,}\\b', '[TOKEN]', _sf_message)\n        _sf_message = _sf_re.sub(r'/(?:home|tmp|github)/\\S+', '[PATH]', _sf_message)\n        _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;()\\[\\]{}=-]', '?', _sf_message)\n        print('safe_cloud_runner_exception_type=' + type(exc).__name__, flush=True)\n        print('safe_cloud_runner_exception_message=' + _sf_message, flush=True)\n"
-              "        raise\n"
-              "    safe_code = int(cycle_result or 0)\n"
-              "    print('safe_cloud_runner_return_code=' + str(safe_code), flush=True)\n"
-              "    return safe_code"
-          )
-          if source.count(old) != 1:
-              raise SystemExit("Expected one cloud_runner.main return statement; refusing to patch an unexpected Runtime.")
-          path.write_text(source.replace(old, new, 1), encoding="utf-8")
-          print("Scene Finder return status instrumentation installed.")
-          PY
-
       - name: Run Scene Finder cycle
         if: steps.runtime.outputs.present == 'true'
         shell: bash
