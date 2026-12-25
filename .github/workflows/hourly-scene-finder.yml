@@ -225,6 +225,10 @@ jobs:
             echo "::error::Telegram candidate gate diagnostics are missing from the source audit."
             exit 1
           }
+          grep -q '"runtime_candidate_score_evaluation"' "$audit_path" || {
+            echo "::error::Runtime Telegram candidate-score diagnostics are missing from the source audit."
+            exit 1
+          }
           cat "$audit_path"
 
       - name: Instrument Scene Finder return status safely
