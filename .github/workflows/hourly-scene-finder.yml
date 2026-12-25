@@ -230,7 +230,7 @@ jobs:
           path = Path(".github/scripts/run_cloud_cycle_daily30.py")
           source = path.read_text(encoding="utf-8")
           old = "    return int(cloud_runner.main() or 0)"
-          new = "\\n".join([
+          new = "\n".join([
               "    try:",
               "        cycle_result = cloud_runner.main()",
               "    except Exception as exc:",
