@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Parser diagnostics include per-item gallery/quality results.
+
 # Temporary diagnostic run uses the push-event Dry Run guard.
 
 'on':
