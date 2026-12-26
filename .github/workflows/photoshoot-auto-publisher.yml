@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Retest ThePlace photo detail capture with the enhanced diagnostic parser.
+
 # Probe the exact ThePlace photo detail page under Dry Run only.
 
 # Debug exact ThePlace detail-page HTML capture for targeted item 6954.
