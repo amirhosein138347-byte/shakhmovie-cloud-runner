@@ -1,6 +1,8 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  push:
+    branches: [main] # temporary guarded verification; push events are forced Dry Run
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
