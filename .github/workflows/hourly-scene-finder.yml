@@ -1,6 +1,9 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  push:
+    branches:
+      - main
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -165,8 +168,9 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python .github/scripts/patch_cloud_runner_manual_review.py
+          # Storylurk changes the original slot-block prefix; apply the delivery-state overlay after it.
           python .github/scripts/patch_cloud_runner_storylurk.py
+          python .github/scripts/patch_cloud_runner_manual_review.py
           python .github/scripts/patch_cloud_runner_channel_quality.py
           python .github/scripts/patch_publisher_channel_ready.py
           python -m py_compile cloud_runner.py publisher.py
