@@ -357,6 +357,7 @@ jobs:
           SF_MIN_INSTAGRAM_POSTS_PER_DAY: '20'
           SF_MAX_TELEGRAM_POSTS_PER_DAY: '10'
           SF_SOCIAL_SOURCES_ENABLED: 'true'
+          SF_CAPTION_STYLE_POLISH_ENABLED: 'true'
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SF_FORCE_DRY_RUN" == "true" ]]; then
