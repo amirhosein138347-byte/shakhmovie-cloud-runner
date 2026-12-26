@@ -20,6 +20,8 @@ name: ShakhMovies immediate photoshoot publisher
 
 
 'on':
+  push:
+    branches: [main] # temporary validation; all push runs are forced into Dry Run
   # Scan and deliver fresh photoshoot content outside the normal daily cap.
   schedule:
     - cron: '*/15 * * * *'
