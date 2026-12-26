@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Verify exact-article JSON-LD gallery extraction; push runs remain forced Dry Run.
+
 # Retest generic unlabelled article hero handling.
 
 # Retest same-article gallery matching after ignoring generic image file extensions.
