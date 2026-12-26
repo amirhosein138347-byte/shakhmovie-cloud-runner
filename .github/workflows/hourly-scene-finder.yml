@@ -206,7 +206,51 @@ jobs:
         run: |
           set -euo pipefail
           timeout 90s python .github/scripts/disable_mohemmovie_source.py
-          timeout 90s python .github/scripts/configure_dialogue_sources.py
+          # Telegram is now disabled only as an input/source platform.
+          # The Telegram bot, archive-group destination, publisher and delivery gates stay enabled.
+          python - <<'PY'
+          import json
+          import source_bank
+
+          source_bank.init_db()
+          with source_bank.connect() as con:
+              tables = {
+                  str(row[0])
+                  for row in con.execute(
+                      "SELECT name FROM sqlite_master WHERE type='table'"
+                  ).fetchall()
+              }
+              if "sources" not in tables:
+                  raise SystemExit("Scene Finder source catalog is missing; refusing an unverified Telegram collection shutdown.")
+              columns = {
+                  str(row["name"])
+                  for row in con.execute("PRAGMA table_info(sources)").fetchall()
+              }
+              if not {"platform", "enabled"}.issubset(columns):
+                  raise SystemExit("Source catalog lacks platform/enabled columns; refusing an unsafe update.")
+              total = int(con.execute(
+                  "SELECT COUNT(*) FROM sources WHERE lower(trim(platform))='telegram'"
+              ).fetchone()[0])
+              before = int(con.execute(
+                  "SELECT COUNT(*) FROM sources WHERE lower(trim(platform))='telegram' AND enabled=1"
+              ).fetchone()[0])
+              con.execute(
+                  "UPDATE sources SET enabled=0 "
+                  "WHERE lower(trim(platform))='telegram' AND enabled<>0"
+              )
+              after = int(con.execute(
+                  "SELECT COUNT(*) FROM sources WHERE lower(trim(platform))='telegram' AND enabled=1"
+              ).fetchone()[0])
+          if after:
+              raise SystemExit(f"Telegram source collection still has {after} enabled sources.")
+          print("telegram_collection_disabled " + json.dumps({
+              "event": "telegram_source_collection_disabled",
+              "telegram_sources_total": total,
+              "telegram_sources_previously_enabled": before,
+              "telegram_sources_enabled_after": after,
+              "telegram_delivery_destination": "unchanged",
+          }, ensure_ascii=False, sort_keys=True))
+          PY
           audit_path="$RUNNER_TEMP/telegram-source-audit.jsonl"
           timeout 90s python .github/scripts/audit_telegram_sources.py > "$audit_path"
           grep -q '"candidate_gate_distribution"' "$audit_path" || {
