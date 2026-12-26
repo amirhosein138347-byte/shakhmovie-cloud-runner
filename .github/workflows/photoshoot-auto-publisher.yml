@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Retest module-level threading import for article gallery capture.
+
 # Retest fragment-normalized same-article JSON-LD provenance.
 
 # Verify exact-article JSON-LD gallery extraction; push runs remain forced Dry Run.
