@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Validate newest-first ThePlace detail selection after provenance capture.
+
 # Validate the real _fetch_source_listing path for ThePlace profiles.
 
 # Inspect the actual Runtime listing-fetch function before changing ThePlace routing.
