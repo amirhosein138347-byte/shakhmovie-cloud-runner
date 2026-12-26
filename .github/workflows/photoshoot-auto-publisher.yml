@@ -1,10 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
-# Validate newest-first ThePlace detail selection after provenance capture.
 
-# Validate the real _fetch_source_listing path for ThePlace profiles.
 
-# Inspect the actual Runtime listing-fetch function before changing ThePlace routing.
 
 # Retest ThePlace JSON-LD listing after importing URL normalization helper.
 
@@ -28,8 +25,6 @@ name: ShakhMovies immediate photoshoot publisher
 
 
 'on':
-  push:
-    branches: [main] # temporary validation; all push runs are forced into Dry Run
   # Scan and deliver fresh photoshoot content outside the normal daily cap.
   schedule:
     - cron: '*/15 * * * *'
