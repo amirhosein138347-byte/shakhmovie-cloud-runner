@@ -5,9 +5,9 @@ name: Scene Finder live-cycle watchdog
     branches: [main]
     paths:
       - '.github/workflows/scene-finder-watchdog.yml'
+  workflow_dispatch:
   schedule:
-    # Check every five minutes, offset from the top of the hour and from the
-    # primary :17/:47 production schedule.
+    # Check every five minutes, offset from the primary :17/:47 production schedule.
     - cron: '2,7,12,22,27,32,37,42,52,57 * * * *'
 
 permissions:
@@ -63,7 +63,7 @@ jobs:
             exit 0
           fi
 
-          if (( latest_success_epoch > now_epoch - 34 * 60 )); then
+          if (( latest_success_epoch > now_epoch - 26 * 60 )); then
             echo "watchdog_action=skip"
             echo "watchdog_reason=recent_successful_production_cycle"
             exit 0
@@ -76,7 +76,7 @@ jobs:
           fi
 
           echo "watchdog_action=dispatch_live_cycle"
-          echo "watchdog_reason=no_recent_successful_scheduled_or_dispatched_cycle"
+          echo "watchdog_reason=no_recent_successful_production_cycle"
           gh api --method POST \
             "repos/${GH_REPO}/actions/workflows/hourly-scene-finder.yml/dispatches" \
             -f ref=main \
