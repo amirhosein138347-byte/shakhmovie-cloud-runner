@@ -1,8 +1,6 @@
 name: ShakhMovies hourly content engine
 
 'on':
-  push:
-    branches: [main] # temporary diagnostics only; push runs are forced into Dry Run
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
