@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Retest same-article gallery matching after ignoring generic image file extensions.
+
 # Parser diagnostics include per-item gallery/quality results.
 
 # Temporary diagnostic run uses the push-event Dry Run guard.
