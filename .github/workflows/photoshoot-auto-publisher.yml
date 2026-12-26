@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Temporary diagnostic run uses the push-event Dry Run guard.
+
 'on':
   push:
     branches: [main] # temporary source/queue diagnosis; push is forced Dry Run unless specially authorized
