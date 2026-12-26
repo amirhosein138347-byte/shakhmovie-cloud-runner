@@ -189,9 +189,10 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/parse_scene_finder_log.py .github/scripts/audit_telegram_sources.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py
+          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/parse_scene_finder_log.py .github/scripts/audit_telegram_sources.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/configure_dialogue_sources.py
           python -m pytest -q \
             .github/scripts/test_cloud_social_storylurk.py \
+            .github/scripts/test_configure_dialogue_sources.py \
             .github/scripts/test_publisher_channel_ready.py \
             .github/scripts/test_daily_platform_quota.py \
             .github/scripts/test_parse_scene_finder_log.py \
@@ -204,6 +205,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout 90s python .github/scripts/disable_mohemmovie_source.py
+          timeout 90s python .github/scripts/configure_dialogue_sources.py
           audit_path="$RUNNER_TEMP/telegram-source-audit.jsonl"
           timeout 90s python .github/scripts/audit_telegram_sources.py > "$audit_path"
           grep -q '"candidate_gate_distribution"' "$audit_path" || {
