@@ -142,7 +142,7 @@ jobs:
           SF_PHOTOSHOOT_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           SF_PHOTOSHOOT_MAX_ITEMS_PER_RUN: '2'
           SF_PHOTOSHOOT_TEST_ITEM_ID: ''
-          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ${{ github.event_name == 'push' && '6751' || '' }}
+          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ${{ github.event_name == 'push' && '6753' || '' }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SF_PHOTOSHOOT_DRY_RUN" == "true" ]]; then
