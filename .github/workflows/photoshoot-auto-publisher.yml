@@ -1,6 +1,8 @@
 name: ShakhMovies immediate photoshoot publisher
 
 'on':
+  push:
+    branches: [main] # temporary source/queue diagnosis; push is forced Dry Run unless specially authorized
   # Scan and deliver fresh photoshoot content outside the normal daily cap.
   schedule:
     - cron: '*/15 * * * *'
@@ -137,6 +139,9 @@ jobs:
           publisher_status=$?
           set -e
           (cd "$SOURCE_DIR" && python .github/scripts/parse_photoshoot_log.py "$RUNNER_TEMP/photoshoot.log" "$publisher_status")
+          # Read-only diagnostics after scan: reveal source health and stranded queue states
+          # without transmitting anything. Push-triggered runs are forced into Dry Run above.
+          (cd "$SOURCE_DIR" && python .github/scripts/audit_photoshoot_state.py) | tee "$RUNNER_TEMP/photoshoot-audit.jsonl"
 
       - name: Persist photoshoot queue and delivery state
         if: always() && steps.runtime.outputs.present == 'true'
@@ -164,3 +169,12 @@ jobs:
               fi
             fi
           fi
+
+      - name: Upload photoshoot diagnosis
+        if: always() && steps.runtime.outputs.present == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scene-finder-photoshoot-diagnosis-${{ github.run_number }}
+          path: ${{ runner.temp }}/photoshoot-audit.jsonl
+          retention-days: 7
+          if-no-files-found: ignore
