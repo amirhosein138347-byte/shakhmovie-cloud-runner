@@ -5,6 +5,7 @@ name: ShakhMovies hourly content engine
     # Temporary regression-validation path; push events are forced to Dry Run.
     paths:
       - '.github/workflows/hourly-scene-finder.yml'
+    # Re-run the regression suite after the V2 caption-guard upgrade.
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
