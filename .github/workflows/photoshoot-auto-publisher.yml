@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Validate Fametown disable migration in forced Dry Run, without delivery.
+
 # Run exactly photoshoot queue item 6754 through isolated no-send Dry Run.
 
 # Validate Fametown Kylie source adapter and article gallery extraction in forced Dry Run.
@@ -142,7 +144,7 @@ jobs:
           SF_PHOTOSHOOT_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           SF_PHOTOSHOOT_MAX_ITEMS_PER_RUN: '2'
           SF_PHOTOSHOOT_TEST_ITEM_ID: ''
-          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ${{ github.event_name == 'push' && '6753' || '' }}
+          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ''
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SF_PHOTOSHOOT_DRY_RUN" == "true" ]]; then
