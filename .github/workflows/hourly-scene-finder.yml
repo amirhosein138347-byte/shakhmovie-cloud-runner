@@ -1,10 +1,6 @@
 name: ShakhMovies hourly content engine
 
 'on':
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/hourly-scene-finder.yml'
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
