@@ -613,6 +613,6 @@ jobs:
         run: |
           {
             echo '## Instagram source policy'
-            echo '- No editorial, semantic, engagement, follower-count, freshness, or candidate-score filters for: @uto.times, @liter_aturalife, @roxpart, @movie_facts_farsi, @dare.makhfie.tofigh, @rulex.movie, @mahditheater, @high_movies, @cinema_crazyy, @filmreview.far, @cinelunae, @ibemovie, @dornamovie, @todayyearsold.'
+            echo '- No editorial, semantic, engagement, follower-count, freshness, or candidate-score filters for: @uto.times, @liter_aturalife, @roxpart, @movie_facts_farsi, @rulex.movie, @mahditheater, @high_movies, @cinema_crazyy, @filmreview.far, @cinelunae, @ibemovie, @dornamovie, @todayyearsold.'
             echo '- Duplicate prevention, supported-media integrity, Telegram delivery safety, half-hour slot locking, and the 30-post Tehran-day cap remain active.'
           } >> "$GITHUB_STEP_SUMMARY"
