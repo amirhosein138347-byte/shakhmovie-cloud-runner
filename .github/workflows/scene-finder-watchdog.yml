@@ -1,0 +1,84 @@
+name: Scene Finder live-cycle watchdog
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/scene-finder-watchdog.yml'
+  schedule:
+    # Check every five minutes, offset from the top of the hour and from the
+    # primary :17/:47 production schedule.
+    - cron: '2,7,12,22,27,32,37,42,52,57 * * * *'
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: scene-finder-live-watchdog
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  recover-missed-live-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch one live cycle only when the production schedule is stale
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          runs="$(gh api "repos/${GH_REPO}/actions/workflows/hourly-scene-finder.yml/runs?per_page=50")"
+          now_epoch="$(date -u +%s)"
+
+          active_count="$(jq -r '
+            [.workflow_runs[]?
+             | select((.event == "schedule" or .event == "workflow_dispatch")
+                      and (.status == "queued" or .status == "in_progress"))]
+            | length
+          ' <<< "$runs")"
+
+          latest_success_epoch="$(jq -r '
+            [.workflow_runs[]?
+             | select((.event == "schedule" or .event == "workflow_dispatch")
+                      and .conclusion == "success")
+             | (.created_at | fromdateiso8601)]
+            | (max // 0)
+          ' <<< "$runs")"
+
+          latest_any_epoch="$(jq -r '
+            [.workflow_runs[]?
+             | select(.event == "schedule" or .event == "workflow_dispatch")
+             | (.created_at | fromdateiso8601)]
+            | (max // 0)
+          ' <<< "$runs")"
+
+          if (( active_count > 0 )); then
+            echo "watchdog_action=skip"
+            echo "watchdog_reason=production_cycle_already_queued_or_running"
+            exit 0
+          fi
+
+          if (( latest_success_epoch > now_epoch - 34 * 60 )); then
+            echo "watchdog_action=skip"
+            echo "watchdog_reason=recent_successful_production_cycle"
+            exit 0
+          fi
+
+          if (( latest_any_epoch > now_epoch - 10 * 60 )); then
+            echo "watchdog_action=skip"
+            echo "watchdog_reason=recent_production_attempt_needs_time_to_finish"
+            exit 0
+          fi
+
+          echo "watchdog_action=dispatch_live_cycle"
+          echo "watchdog_reason=no_recent_successful_scheduled_or_dispatched_cycle"
+          gh api --method POST \
+            "repos/${GH_REPO}/actions/workflows/hourly-scene-finder.yml/dispatches" \
+            -f ref=main \
+            -F 'inputs[dry_run]=false'
+          echo "watchdog_dispatch_accepted=true"
