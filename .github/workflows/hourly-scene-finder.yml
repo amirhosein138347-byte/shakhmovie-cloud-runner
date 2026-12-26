@@ -192,13 +192,14 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/parse_scene_finder_log.py .github/scripts/audit_telegram_sources.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/configure_dialogue_sources.py
+          python -m compileall -q cloud_runner.py publisher.py cloud_social_storylurk.py .github/scripts/run_cloud_cycle_daily30.py .github/scripts/parse_scene_finder_log.py .github/scripts/audit_telegram_sources.py .github/scripts/patch_cloud_runner_storylurk.py .github/scripts/test_patch_cloud_runner_storylurk.py .github/scripts/patch_cloud_runner_channel_quality.py .github/scripts/patch_publisher_channel_ready.py .github/scripts/configure_dialogue_sources.py
           python -m pytest -q \
             .github/scripts/test_cloud_social_storylurk.py \
             .github/scripts/test_configure_dialogue_sources.py \
             .github/scripts/test_publisher_channel_ready.py \
             .github/scripts/test_daily_platform_quota.py \
             .github/scripts/test_parse_scene_finder_log.py \
+            .github/scripts/test_patch_cloud_runner_storylurk.py \
             .github/scripts/test_telegram_duplicate_marker.py \
             .github/scripts/test_telegram_readonly_retry.py
 
@@ -357,9 +358,10 @@ jobs:
               "            import re as _sf_re",
               "            _sf_message = _sf_error_text[:500]",
               "            _sf_message = _sf_re.sub(r'https?://[^ ]+', '[URL]', _sf_message)",
-              "            _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
+              "            _sf_message = _sf_re.sub(r'(?i)\\b(access_token|refresh_token|token|authorization|sessionid)\\s*[=:]\\s*\\S+', r'\\1=[REDACTED]', _sf_message)",
+"            _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
               "            _sf_message = _sf_re.sub(r'/(home|tmp|github)/[^ ]+', '[PATH]', _sf_message)",
-              "            _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=-]', '?', _sf_message)",
+              "            _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=\\u0600-\\u06FF\\u200c\\u200d-]', '?', _sf_message)",
               "            print('safe_commit_state_exception_type=' + type(exc).__name__, flush=True)",
               "            print('safe_commit_state_exception_message=' + _sf_message, flush=True)",
               "            raise",
@@ -370,9 +372,10 @@ jobs:
               "        import re as _sf_re",
               "        _sf_message = str(exc)[:500]",
               "        _sf_message = _sf_re.sub(r'https?://[^ ]+', '[URL]', _sf_message)",
-              "        _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
+              "        _sf_message = _sf_re.sub(r'(?i)\\b(access_token|refresh_token|token|authorization|sessionid)\\s*[=:]\\s*\\S+', r'\\1=[REDACTED]', _sf_message)",
+"        _sf_message = _sf_re.sub(r'[0-9]{5,15}:[A-Za-z0-9_-]{20,}', '[TOKEN]', _sf_message)",
               "        _sf_message = _sf_re.sub(r'/(home|tmp|github)/[^ ]+', '[PATH]', _sf_message)",
-              "        _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=-]', '?', _sf_message)",
+              "        _sf_message = _sf_re.sub(r'[^A-Za-z0-9 _.,:;(){}=\\u0600-\\u06FF\\u200c\\u200d-]', '?', _sf_message)",
               "        print('safe_cloud_runner_exception_type=' + type(exc).__name__, flush=True)",
               "        print('safe_cloud_runner_exception_message=' + _sf_message, flush=True)",
               "        raise",
@@ -442,6 +445,7 @@ jobs:
               "social_source_scan_complete", "social_source_scan_warning",
               "social_source_scan_failed", "instagram_source_result",
               "instagram_post_rejected_quality", "source_scan_complete",
+              "source_scan_skipped_no_active_sources",
               "dialogue_scan_complete", "dialogue_scan_failed",
               "candidate_pool_prepared", "candidate_media_quality_passed",
               "candidate_skipped_media_quality", "dry_run_candidate",
@@ -462,6 +466,9 @@ jobs:
               "source_scan_complete": (
                   "sources_scanned", "sources_ok", "sources_failed",
                   "new_items", "duplicates",
+              ),
+              "source_scan_skipped_no_active_sources": (
+                  "platform", "enabled_sources", "reason",
               ),
               "dialogue_scan_complete": (
                   "sources_scanned", "new_items", "duplicates",
