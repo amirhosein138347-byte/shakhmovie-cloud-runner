@@ -2,32 +2,22 @@ name: ShakhMovies immediate photoshoot publisher
 
 # Verify primaryImage ImageObject linkage on the same article.
 
-# Retest page-isolated JSON-LD capture behaviour.
 
-# Retest module-level threading import for article gallery capture.
 
-# Retest fragment-normalized same-article JSON-LD provenance.
 
-# Verify exact-article JSON-LD gallery extraction; push runs remain forced Dry Run.
 
-# Retest generic unlabelled article hero handling.
 
-# Retest same-article gallery matching after ignoring generic image file extensions.
 
-# Parser diagnostics include per-item gallery/quality results.
 
-# Temporary diagnostic run uses the push-event Dry Run guard.
 
 'on':
-  push:
-    branches: [main] # temporary source/queue diagnosis; every push is unconditionally forced Dry Run
   # Scan and deliver fresh photoshoot content outside the normal daily cap.
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Manual validation only; publishing is paused during channel mirror migration'
+        description: 'Manual validation only; leave enabled unless a controlled live delivery is intended'
         required: false
         type: boolean
         default: true
