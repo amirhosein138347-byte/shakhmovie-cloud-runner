@@ -2,6 +2,7 @@ name: ShakhMovies hourly content engine
 
 'on':
   push:
+    # Temporary regression-validation path; push events are forced to Dry Run.
     paths:
       - '.github/workflows/hourly-scene-finder.yml'
   schedule:
