@@ -138,6 +138,7 @@ jobs:
           (cd "$SOURCE_DIR" && python .github/scripts/auto_publish_photoshoots.py) > "$RUNNER_TEMP/photoshoot.log" 2>&1
           publisher_status=$?
           set -e
+          # Parser now prints sanitized per-source discovery totals and queue recovery counts.
           (cd "$SOURCE_DIR" && python .github/scripts/parse_photoshoot_log.py "$RUNNER_TEMP/photoshoot.log" "$publisher_status")
           # Read-only diagnostics after scan: reveal source health and stranded queue states
           # without transmitting anything. Push-triggered runs are forced into Dry Run above.
