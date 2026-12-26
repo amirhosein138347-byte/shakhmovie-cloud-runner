@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Inspect the actual Runtime listing-fetch function before changing ThePlace routing.
+
 # Retest ThePlace JSON-LD listing after importing URL normalization helper.
 
 
