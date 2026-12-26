@@ -189,6 +189,7 @@ jobs:
 
       - name: Compile patched Runtime and test current production policies
         # Revalidate the empty-source guard with scanner-free legacy test fixtures.
+        # Confirm a changed production scan seam still fails closed.
         if: steps.runtime.outputs.present == 'true'
         working-directory: source
         run: |
