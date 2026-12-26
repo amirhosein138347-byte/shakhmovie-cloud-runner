@@ -176,12 +176,12 @@ jobs:
           source = path.read_text(encoding="utf-8")
           required = (
               "expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]",
-              'assert [row["handle"] for row in second[:15]] == expected_handles[20:]',
-              'assert [row["handle"] for row in second[15:]] == expected_handles[:5]',
+              'assert [row["handle"] for row in second[:14]] == expected_handles[20:]',
+              'assert [row["handle"] for row in second[14:]] == expected_handles[:6]',
           )
           if not all(line in source for line in required):
-              raise SystemExit("Expected 35-source rotation regression (15 new + 5 wrap) is missing.")
-          print("Private source/editorial patches and 35-source rotation regression are present.")
+              raise SystemExit("Expected 34-source rotation regression (14 new + 6 wrap) is missing.")
+          print("Private source/editorial patches and 34-source rotation regression are present.")
           PY
 
       - name: Compile patched Runtime and test current production policies
