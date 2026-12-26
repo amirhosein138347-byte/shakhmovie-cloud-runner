@@ -145,8 +145,7 @@ jobs:
           SF_PHOTOSHOOT_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           SF_PHOTOSHOOT_MAX_ITEMS_PER_RUN: '2'
           SF_PHOTOSHOOT_TEST_ITEM_ID: ''
-          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ${{ github.event_name == 'push' && '6954' || '' }}
-          SF_PHOTOSHOOT_DEBUG_DETAIL_URL: ${{ github.event_name == 'push' && 'https://theplace-2.com/photos/Kendall-Jenner-md4253/pic-1399422.html' || '' }}
+          SF_PHOTOSHOOT_DRY_RUN_ITEM_ID: ''
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SF_PHOTOSHOOT_DRY_RUN" == "true" ]]; then
