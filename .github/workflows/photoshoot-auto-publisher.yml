@@ -4,7 +4,7 @@ name: ShakhMovies immediate photoshoot publisher
 
 'on':
   push:
-    branches: [main] # temporary source/queue diagnosis; push is forced Dry Run unless specially authorized
+    branches: [main] # temporary source/queue diagnosis; every push is unconditionally forced Dry Run
   # Scan and deliver fresh photoshoot content outside the normal daily cap.
   schedule:
     - cron: '*/15 * * * *'
@@ -127,13 +127,17 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SF_PHOTOSHOOT_AUTO_ENABLED: 'true'
-          SF_PHOTOSHOOT_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          SF_PHOTOSHOOT_DRY_RUN: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           SF_PHOTOSHOOT_MAX_ITEMS_PER_RUN: '2'
           SF_PHOTOSHOOT_TEST_ITEM_ID: ''
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$SF_PHOTOSHOOT_DRY_RUN" == "true" ]]; then
             echo "::error::Scheduled photoshoot publisher unexpectedly entered dry-run mode."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$SF_PHOTOSHOOT_DRY_RUN" != "true" ]]; then
+            echo "::error::Push-triggered photoshoot runs must be forced into Dry Run."
             exit 1
           fi
           set +e
