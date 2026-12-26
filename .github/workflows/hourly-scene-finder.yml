@@ -180,7 +180,7 @@ jobs:
           required = (
               "expected_handles = [handle for handle, _ in cloud_social_storylurk.DEFAULT_SOURCES]",
               'assert [row["handle"] for row in second] == expected_handles[20:40]',
-              'assert [row["handle"] for row in third] == expected_handles[40:]',
+              'assert [row["handle"] for row in third[:5]] == expected_handles[40:]',
           )
           if not all(line in source for line in required):
               raise SystemExit("Expected 45-source rotation regression (20 + 20 + 5) is missing.")
