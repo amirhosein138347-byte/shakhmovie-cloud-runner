@@ -1,5 +1,7 @@
 name: ShakhMovies immediate photoshoot publisher
 
+# Retest ThePlace diagnostics after fixing newline escapes in the test fixture.
+
 # Retest ThePlace photo detail capture with the enhanced diagnostic parser.
 
 # Probe the exact ThePlace photo detail page under Dry Run only.
