@@ -1,4 +1,5 @@
 name: ShakhMovies hourly content engine
+# Push-triggered validation runs are forced to Dry Run; scheduled cycles retain normal delivery behavior.
 
 'on':
   # A repository-push validation run is forced into dry-run mode below; it
