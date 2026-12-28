@@ -1,4 +1,5 @@
 name: StoryLurk NDJSON compatibility check
+# Re-run after parser fixture newline correction.
 
 on:
   push:
