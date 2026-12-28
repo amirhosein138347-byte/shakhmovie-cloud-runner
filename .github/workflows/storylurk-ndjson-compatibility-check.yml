@@ -30,6 +30,24 @@ jobs:
           path: source
           fetch-depth: 1
 
+      - name: Download runtime and preserve current private collector tests
+        working-directory: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SF_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sf-runtime" "$RUNNER_TEMP/sf-private-patches/.github/scripts"
+          cp cloud_social_storylurk.py "$RUNNER_TEMP/sf-private-patches/"
+          for file in .github/scripts/test_cloud_social_storylurk.py .github/scripts/test_parse_scene_finder_log.py .github/scripts/parse_scene_finder_log.py; do
+            cp "$file" "$RUNNER_TEMP/sf-private-patches/.github/scripts/"
+          done
+          gh release download scene-finder-cloud-v1.2.17 --repo amirhosein138347-byte/shakhmovie --pattern Scene_Finder_Cloud_Runtime_v1.2.17.zip --dir "$RUNNER_TEMP/sf-runtime"
+          unzip -oq "$RUNNER_TEMP/sf-runtime/Scene_Finder_Cloud_Runtime_v1.2.17.zip" -d .
+          cp "$RUNNER_TEMP/sf-private-patches/cloud_social_storylurk.py" .
+          cp -a "$RUNNER_TEMP/sf-private-patches/.github/scripts/." .github/scripts/
+          test -f requirements.txt
+
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
