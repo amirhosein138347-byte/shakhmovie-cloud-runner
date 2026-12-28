@@ -1,6 +1,11 @@
 name: ShakhMovies hourly content engine
 
 'on':
+  # A repository-push validation run is forced into dry-run mode below; it
+  # validates new private Runtime patches without ever sending a Telegram post.
+  push:
+    paths:
+      - '.github/workflows/hourly-scene-finder.yml'
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
