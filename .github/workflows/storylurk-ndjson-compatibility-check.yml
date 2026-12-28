@@ -12,10 +12,15 @@ jobs:
   storylurk-compatibility:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      XDG_DATA_HOME: ${{ runner.temp }}/sf-storylurk-test/data
-      XDG_CONFIG_HOME: ${{ runner.temp }}/sf-storylurk-test/config
     steps:
+      - name: Set isolated runtime paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "XDG_DATA_HOME=$RUNNER_TEMP/sf-storylurk-test/data" >> "$GITHUB_ENV"
+          echo "XDG_CONFIG_HOME=$RUNNER_TEMP/sf-storylurk-test/config" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/sf-storylurk-test/data" "$RUNNER_TEMP/sf-storylurk-test/config"
+
       - name: Checkout private source
         uses: actions/checkout@v7.0.1
         with:
