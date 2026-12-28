@@ -444,7 +444,9 @@ jobs:
           allowed = {
               "social_source_scan_complete", "social_source_scan_warning",
               "social_source_scan_failed", "instagram_source_result",
-              "instagram_post_rejected_quality", "source_scan_complete",
+              "instagram_scan_circuit_open", "instagram_post_rejected_quality",
+              "instagram_post_semantic_approved", "instagram_post_semantic_rejected",
+              "instagram_post_semantic_unavailable", "source_scan_complete",
               "source_scan_skipped_no_active_sources",
               "dialogue_scan_complete", "dialogue_scan_failed",
               "candidate_pool_prepared", "candidate_media_quality_passed",
@@ -459,9 +461,15 @@ jobs:
                   "sources_scanned", "sources_ok", "sources_failed",
                   "new_items", "duplicates", "reused_pending_items",
               ),
+              "social_source_scan_warning": ("source", "error"),
+              "instagram_scan_circuit_open": (
+                  "provider", "failed_provider_requests", "attempted_sources",
+                  "deferred_sources", "cooldown_reason",
+              ),
               "instagram_source_result": (
                   "handle", "ok", "posts_returned", "fresh_media_posts",
                   "unfiltered_imported_posts", "editorially_rejected_posts",
+                  "error",
               ),
               "source_scan_complete": (
                   "sources_scanned", "sources_ok", "sources_failed",
@@ -518,7 +526,7 @@ jobs:
                   selected = {"event": event}
                   for key in fields.get(event, ()):
                       value = row.get(key)
-                      if isinstance(value, (str, int, float, bool)) and len(str(value)) <= 80:
+                      if isinstance(value, (str, int, float, bool)) and len(str(value)) <= 180:
                           selected[key] = value
                   if len(selected) > 1:
                       summaries.append(selected)
